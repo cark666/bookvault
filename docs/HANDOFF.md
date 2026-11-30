@@ -1,17 +1,17 @@
 # HANDOFF — relevo de sesión
 
-**Fecha:** 30/11/2026 · **Spec:** `001-base` implementada; `002-isbn` en curso · **T1–T7:** hechas · **Tests:** 125 en verde
+**Fecha:** 30/11/2026 · **Spec:** `001-base` implementada; `002-isbn` en curso · **T1–T8:** hechas · **Tests:** 134 en verde
 
 ## Si abres esto en frío
 
 BookVault es una biblioteca personal de libros (un solo usuario) con validación por ISBN. La
-base técnica ya funciona y el módulo ISBN está **en implementación** (T1–T7: núcleo, proveedores,
-caché y service). Todavía no hay endpoint ni interfaz.
+base técnica ya funciona y el módulo ISBN está **en implementación** (T1–T8: núcleo, proveedores,
+caché, service y endpoint). Todavía no hay catálogo ni interfaz.
 
 1. Lee `docs/03_PASO_A_PASO.md` (pasos 1–8) y `docs/05_ERRORES_Y_SOLUCIONES.md`.
 2. `pnpm install` → `pnpm test` (125 tests) → `pnpm check`.
 3. `docker compose up -d` y comprueba `healthy` en el contenedor `bookvault-mongo` (puerto 27018).
-4. Sigue `specs/002-isbn/tasks.md`: T1–T7 están hechas y la siguiente es T8.
+4. Sigue `specs/002-isbn/tasks.md`: T1–T8 están hechas y la siguiente es T9.
 
 ## Qué funciona hoy
 
@@ -36,25 +36,30 @@ caché y service). Todavía no hay endpoint ni interfaz.
   comprobación de edad.
 - **T7 hecha**: service de validación con caché vigente/vencida, Open Library → Google Books,
   `verified`/`mismatch`, `not_found`, `invalid_isbn`, `no_isbn`, `providers_unavailable`,
-  máximo de 5 candidatos y single-flight por `isbn13`. 125 tests en total (54 shared + 71 api).
+  máximo de 5 candidatos y single-flight por `isbn13`.
+- **T8 hecha**: `POST /api/isbn/validate` con `validateBody`, rate limit propio de 10/min,
+  `200`/`400`/`404`/`429`/`503`, inyección del service en `createApp` y construcción de
+  proveedores, caché e índices en `main.ts`. 134 tests en total (54 shared + 80 api).
 
 ## Verificación ya hecha
 
 | Prueba | Resultado |
 | --- | --- |
 | `pnpm install` | lockfile al día |
-| `pnpm test` | 125 tests en verde (54 shared + 71 api) |
+| `pnpm test` | 134 tests en verde (54 shared + 80 api) |
 | `pnpm check` | typecheck + lint en verde |
 | `pnpm --filter @bookvault/api build` | compila sin errores |
 | `docker compose up -d` | `bookvault-mongo` en `healthy` |
 | `pnpm build` | shared y api compilan |
 | `GET /health` | `{"status":"ok","db":"up"}` |
+| Arranque real con Mongo en Docker | `/health` 200 y `POST /api/isbn/validate` con checksum erróneo 400 |
 | `GET /openapi.json` y `/docs/` | 200 en desarrollo |
 
 ## Siguiente paso
 
-Continuar por **T8**: endpoint `POST /api/isbn/validate` y cableado (service, providers y caché
-inyectados). Después T9 (OpenAPI) y T10 (validación y cierre).
+Continuar por **T9**: documentar `POST /api/isbn/validate` en OpenAPI 3.1 con body, cinco estados y
+respuestas `200`, `400`, `404`, `429` y `503`, sin datos personales. Después T10 (validación y
+cierre).
 
 Recordatorio del plan: `POST /api/isbn/validate`, caché de registros (no de estados), proveedores
 secuenciales con timeout de 3 s y `404` para `not_found` / `503` para caída de proveedores.

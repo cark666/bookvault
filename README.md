@@ -4,8 +4,8 @@ Biblioteca personal de libros: alta, consulta, edición y borrado, con validaci�
 contra registros ISBN (Open Library y Google Books). Un solo usuario, sin cuentas.
 
 **Estado:** base técnica implementada (spec `001-base`) y módulo ISBN en curso (spec `002-isbn`,
-T1–T7: normalización, checksum, proveedores, caché y service). El endpoint y el catálogo llegan en
-las siguientes tareas y specs.
+T1–T8: normalización, checksum, proveedores, caché, service y endpoint
+`POST /api/isbn/validate`). El catálogo y la interfaz llegan en las siguientes specs.
 
 ## Stack
 
@@ -35,12 +35,19 @@ node --env-file=apps/api/.env apps/api/dist/main.js
 ## Comandos
 
 ```bash
-pnpm test            # tests de todos los paquetes (125 en verde)
+pnpm test            # tests de todos los paquetes (134 en verde)
 pnpm check           # typecheck + lint
 pnpm build           # compila shared y api
 pnpm format          # Prettier
 pnpm --filter @bookvault/api dev   # desarrollo con recarga
 ```
+
+## API
+
+- `GET /health`: estado de la API y de MongoDB.
+- `POST /api/isbn/validate`: valida un ISBN contra Open Library y Google Books; devuelve
+  `verified`, `mismatch`, `no_isbn`, `not_found` (404) o error (`400`, `429`, `503`).
+- `GET /docs` y `GET /openapi.json`: documentación interactiva (solo en desarrollo y test).
 
 ## Estructura
 

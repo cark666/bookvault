@@ -53,7 +53,7 @@ en dos antes de seguir.
     (`not_found`), `invalid_isbn`, `no_isbn`, comparación `verified`/`mismatch`, límite de 5
     candidatos y single-flight; ningún test hace red real.
 
-- [ ] **T8. Endpoint y cableado.** RF-8, RF-15, RF-16, RF-26, RF-27, RF-29
+- [x] **T8. Endpoint y cableado.** RF-8, RF-15, RF-16, RF-26, RF-27, RF-29
   - Hecho cuando: `POST /api/isbn/validate` responde `200` (`verified`, `mismatch`, `no_isbn`),
     `400`, `404`, `429` y `503` con el cuerpo de error acordado; el rate limit específico se
     activa; `createApp` recibe el lookup inyectado y `main.ts` construye service, providers y

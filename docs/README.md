@@ -5,10 +5,11 @@ construyendo BookVault, por qué se toma cada decisión y cómo reproducirlo des
 
 ## Estado (30/11/2026)
 
-- **Fase actual:** base técnica **terminada** (spec `001-base` implementada).
-- **Tests:** 32 en verde (5 de `@bookvault/shared`, 27 de `@bookvault/api`).
-- **Siguiente:** spec del módulo ISBN (checksum, proveedores y caché).
-- **Sin código de negocio todavía:** no hay libros, ISBN ni interfaz.
+- **Fase actual:** spec `002-isbn` en curso, **T1–T8 hechas** (núcleo, proveedores, caché,
+  service y endpoint).
+- **Tests:** 134 en verde (54 de `@bookvault/shared`, 80 de `@bookvault/api`).
+- **Siguiente:** T9, documentar `POST /api/isbn/validate` en OpenAPI.
+- **Sin catálogo ni interfaz todavía:** no hay libros ni frontend.
 
 ## Cómo leer esta documentación
 

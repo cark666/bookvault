@@ -6,22 +6,28 @@ import swaggerUi from 'swagger-ui-express';
 
 import { buildOpenApiDocument } from './docs/openapi.js';
 import { createHealthRouter } from './modules/health/health.routes.js';
+import { createIsbnRouter } from './modules/isbn/isbn.routes.js';
+import type { IsbnValidationService } from './modules/isbn/isbn.service.js';
 import type { DbCheck } from './shared/db.js';
 import { toErrorResponse } from './shared/errors.js';
 
 export interface AppDependencies {
   checkDb: DbCheck;
+  isbnService?: IsbnValidationService;
   docs?: boolean;
   corsOrigin?: string;
   rateLimitMax?: number;
+  isbnRateLimitMax?: number;
   trustProxy?: boolean;
 }
 
 export function createApp({
   checkDb,
+  isbnService,
   docs = false,
   corsOrigin = 'http://localhost:5173',
   rateLimitMax = 100,
+  isbnRateLimitMax,
   trustProxy = false,
 }: AppDependencies): Express {
   const app = express();
@@ -57,6 +63,16 @@ export function createApp({
 
   app.use('/health', createHealthRouter(checkDb));
 
+  if (isbnService) {
+    app.use(
+      '/api/isbn',
+      createIsbnRouter({
+        service: isbnService,
+        ...(isbnRateLimitMax !== undefined ? { rateLimitMax: isbnRateLimitMax } : {}),
+      }),
+    );
+  }
+
   if (docs) {
     const document = buildOpenApiDocument();
 
@@ -74,4 +90,3 @@ export function createApp({
 
   return app;
 }
-

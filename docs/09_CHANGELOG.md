@@ -2,6 +2,36 @@
 
 Lo más reciente arriba.
 
+## 2026-11-30 — T8: endpoint y cableado
+
+### Añadido
+- `apps/api/src/modules/isbn/isbn.controller.ts`: traduce el resultado del service a `200`
+  (`verified`, `mismatch`, `no_isbn`), `404` (`not_found` con candidatos), `400`
+  (`invalid_isbn`) y `503` (`providers_unavailable`). El resto de fallos pasa por `AppError`.
+- `apps/api/src/modules/isbn/isbn.routes.ts`: `POST /api/isbn/validate` con `validateBody`, rate
+  limit propio de 10 peticiones por minuto y respuesta `429` con el sobre `{ error }`.
+- `apps/api/src/app.ts`: `createApp` recibe `isbnService` e `isbnRateLimitMax`; monta
+  `/api/isbn` solo si el service está inyectado.
+- `apps/api/src/main.ts`: crea proveedores, repository de caché y service desde el entorno, y
+  asegura los índices de `isbnLookups` al arrancar.
+- 9 tests de Supertest: `200` (`verified`, `mismatch`, `no_isbn`), `404`, `400` de checksum,
+  `400` de contrato sin llamar al service, `503`, rate limit propio y `/health` intacto.
+- Informe `docs/informes/2026-11-30-t8-endpoint.md`.
+
+### Decidido
+- `not_found` responde `404` con el cuerpo del estado (`status`, `isbn13`, `candidates`,
+  `checkedAt`) para no perder los candidatos; los demás errores usan `{ error: { code, message } }`.
+- El rate limit del endpoint es 10/min, más estricto que el global de 100/min.
+
+### Verificado
+- `pnpm --filter @bookvault/api test`: 80 tests en verde.
+- `pnpm test`: 134 tests en verde (54 shared + 80 api).
+- `pnpm check` y `pnpm --filter @bookvault/api build` en verde.
+- Arranque real con `bookvault-mongo` en Docker: `/health` 200 y checksum erróneo 400.
+
+### Pendiente
+- T9: documentar la ruta, el body y las cinco respuestas en OpenAPI 3.1.
+
 ## 2026-11-30 — T7: service de validación ISBN
 
 ### Añadido

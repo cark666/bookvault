@@ -5,9 +5,10 @@ Memoria entre sesiones (~50 líneas): estado, decisiones y errores a evitar.
 ## Estado actual
 
 - v0.1: base técnica implementada (spec 001); sin funcionalidad de libros ni repositorio git.
-- Spec 002 (`002-isbn`) y plan aprobados; **T1–T7 hechas** (checksum, normalización, contratos,
-  comparación, puntuación, entorno, middleware, proveedores, caché `isbnLookups` y service de
-  validación con single-flight) con 125 tests en verde. Siguiente: T8 (endpoint y cableado).
+- Spec 002 (`002-isbn`) y plan aprobados; **T1–T8 hechas** (checksum, normalización, contratos,
+  comparación, puntuación, entorno, middleware, proveedores, caché `isbnLookups`, service de
+  validación con single-flight y endpoint `POST /api/isbn/validate`) con 134 tests en verde.
+  Siguiente: T9 (OpenAPI).
 - Alcance: CRUD de libros con búsqueda y validación por ISBN, un solo usuario; sin auth ni
   estadísticas en la v1.
 - Gobernanza: `docs/constitution.md` (6 principios), proceso SDD en `AGENTS.md`, plantillas en
@@ -28,6 +29,8 @@ Memoria entre sesiones (~50 líneas): estado, decisiones y errores a evitar.
 - Caché `isbnLookups` con TTL de 30 días: evita límites de las APIs y llamadas repetidas.
 - Single-flight por `isbn13` con relectura de caché dentro del vuelo: si dos peticiones coinciden,
   solo hay una consulta a proveedores y una escritura.
+- `not_found` responde `404` con el cuerpo del estado y sus candidatos; el resto de errores usan
+  el sobre `{ error }`. El rate limit del endpoint es 10/min, más estricto que el global.
 - MCPs: Context7 (docs), Chrome DevTools (UI), MongoDB (datos e índices). Supabase descartado.
 - Diseño tipo ElevenLabs: monocromo light-only, Geist self-hosted, Lucide y portadas a color
   como único color; home = biblioteca. Valores en `DESIGN.md`, halo solo en su cabecera.
@@ -49,8 +52,8 @@ Memoria entre sesiones (~50 líneas): estado, decisiones y errores a evitar.
 
 ## Próximos pasos
 
-1. Seguir `specs/002-isbn/tasks.md`: T8 (endpoint y cableado), luego T9 y T10.
-2. Completar el módulo ISBN: endpoint, rate limit y OpenAPI (T8–T9).
+1. Seguir `specs/002-isbn/tasks.md`: T9 (OpenAPI), luego T10 (validación y cierre).
+2. Completar el módulo ISBN: OpenAPI y validación final (T9–T10).
 3. CRUD de `books` con validación y OpenAPI.
 4. Frontend: tokens, shell, listado, detalle y formulario con buscador por ISBN.
 5. Pulido, e2e con Playwright y despliegue en Hetzner (spec propia).
