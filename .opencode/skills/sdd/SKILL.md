@@ -1,0 +1,82 @@
+---
+name: sdd
+description: Guía el desarrollo dirigido por especificaciones de BookVault (constitución, spec, clarificación, plan, tareas, implementación, validación y mantenimiento). Úsalo al crear o cambiar una funcionalidad, al escribir spec.md, plan.md o tasks.md, o al decidir el siguiente paso del proyecto.
+---
+
+# Spec-Driven Development (SDD)
+
+## Flujo
+
+Constitución → Spec → Clarificación → Plan → Tareas → Implementación → Validación →
+Mantenimiento.
+
+- Nunca pases a la siguiente fase sin la aprobación explícita del usuario.
+- La spec manda: si algo no está en la spec, no se implementa. Si falta una decisión,
+  para y pregunta.
+- Un cambio de requisitos se hace primero en la spec, luego en el plan y las tareas, y
+  por último en el código.
+- Cada spec vive en su carpeta: `specs/NNN-nombre/` con `spec.md`, `plan.md` y `tasks.md`.
+  Las plantillas están en `docs/templates/`.
+- Al terminar cada fase, actualiza `MEMORY.md`.
+
+## Plantilla de spec (spec.md)
+
+```
+# Spec NNN — <Nombre>
+Estado: borrador | aprobada | implementada
+## Contexto y objetivo
+## Usuarios
+## Historias de usuario
+- HU-1. Como <rol>, quiero <acción> para <beneficio>.
+## Definiciones (solo si hay términos que puedan interpretarse de varias formas)
+## Requisitos funcionales
+## Requisitos no funcionales
+## Casos límite
+## Fuera de alcance
+## Nota de seguridad
+## Criterios de finalización
+## Dudas abiertas
+- [NECESITA ACLARACIÓN] <duda>
+```
+
+La spec describe el QUÉ y el POR QUÉ. Nada de stack, arquitectura ni nombres de archivos.
+
+## Requisitos en EARS (en español)
+
+- RF-x: CUANDO <evento>, EL SISTEMA <respuesta>.
+- RF-x: SI <condición no deseada>, ENTONCES EL SISTEMA <respuesta>.
+- RF-x: MIENTRAS <estado>, EL SISTEMA <respuesta>.
+- RF-x: EL SISTEMA <comportamiento permanente>.
+
+Cada RF debe ser verificable: nada de "rápido", "intenso" o "bonito" sin un criterio
+medible.
+
+## Plan (plan.md)
+
+Archivos y responsabilidades · Funciones puras (con "hoy" como parámetro) · Algoritmo en
+pseudocódigo · Interfaz · Decisiones justificadas con su alternativa descartada · Estrategia
+de tests · Nota de seguridad. Indica qué RF cubre cada parte.
+
+## Tareas (tasks.md)
+
+```
+- [ ] **Tn. <Descripción>.** RF-x, RF-y
+  - Hecho cuando: <comprobación verificable>.
+```
+
+Máximo 20-30 min por tarea, en orden de dependencia. Si salen más de 10, propón dividir
+la spec.
+
+## Implementación
+
+Una sola tarea cada vez: tests primero (en rojo), después el código, `pnpm test` y
+`pnpm check` en verde, marcar la tarea y parar.
+
+Los tests usan lo que ya hay en el stack (Vitest, Supertest, Testing Library, Playwright):
+la constitución prohíbe añadir dependencias para probar.
+
+## Validación
+
+`pnpm test`, `pnpm check` y build del frontend si se tocó; OpenAPI al día; verificación con
+Chrome DevTools y MongoDB MCP cuando aplique. La spec pasa a `implementada` y se actualiza
+`MEMORY.md`.

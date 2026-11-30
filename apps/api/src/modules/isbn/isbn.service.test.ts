@@ -1,0 +1,373 @@
+import type { IsbnValidateRequest } from '@bookvault/shared';
+import { describe, expect, it } from 'vitest';
+
+import { AppError } from '../../shared/errors.js';
+import type { CachedIsbnLookup, IsbnCache, SaveIsbnLookupInput } from './isbn.repository.js';
+import { createIsbnValidationService, type IsbnValidationResult } from './isbn.service.js';
+import {
+  ProviderError,
+  type IsbnProvider,
+  type ProviderName,
+  type ProviderRecord,
+  type ProviderResult,
+} from './providers/provider.js';
+
+const isbn13 = '9780306406157';
+const otherIsbn13 = '9780306406114';
+const now = new Date('2026-11-30T12:00:00.000Z');
+
+const exactRecord: ProviderRecord = {
+  provider: 'open_library',
+  isbn13,
+  title: 'El nombre de la rosa',
+  authors: ['Umberto Eco'],
+  publishedYear: 1980,
+  publisher: 'Bompiani',
+};
+
+const otherEdition: ProviderRecord = {
+  provider: 'google_books',
+  isbn13: otherIsbn13,
+  title: 'El nombre de la rosa (edición especial)',
+  authors: ['Umberto Eco'],
+  publishedYear: 2010,
+  publisher: 'Otra editorial',
+};
+
+const request: IsbnValidateRequest = {
+  isbn: '0-306-40615-2',
+  title: 'El nombre de la rosa',
+  authors: ['Umberto Eco'],
+  publishedYear: 1980,
+  publisher: 'Bompiani',
+};
+
+class FakeProvider implements IsbnProvider {
+  readonly calls: string[] = [];
+
+  constructor(
+    readonly name: ProviderName,
+    private readonly handler: (isbn13: string) => Promise<ProviderResult>,
+  ) {}
+
+  async lookup(isbn13ToLookup: string): Promise<ProviderResult> {
+    this.calls.push(isbn13ToLookup);
+
+    return this.handler(isbn13ToLookup);
+  }
+}
+
+class FakeCache implements IsbnCache {
+  readonly finds: Array<{ isbn13: string; now: Date }> = [];
+  readonly saved: SaveIsbnLookupInput[] = [];
+
+  constructor(private readonly entry: CachedIsbnLookup | null = null) {}
+
+  async findFresh(isbn13ToFind: string, current: Date): Promise<CachedIsbnLookup | null> {
+    this.finds.push({ isbn13: isbn13ToFind, now: current });
+
+    return this.entry;
+  }
+
+  async save(input: SaveIsbnLookupInput): Promise<void> {
+    this.saved.push(input);
+  }
+}
+
+function providerResult(
+  provider: ProviderName,
+  records: ProviderRecord[],
+  raw: unknown = { ok: true },
+): ProviderResult {
+  return { provider, records, raw };
+}
+
+function successfulProvider(name: ProviderName, records: ProviderRecord[]): FakeProvider {
+  return new FakeProvider(name, async () => providerResult(name, records));
+}
+
+function failingProvider(name: ProviderName): FakeProvider {
+  return new FakeProvider(name, async () => {
+    throw new ProviderError(name, 'http', 'El proveedor respondió con 503', 503);
+  });
+}
+
+function serviceWith(cache: FakeCache, openLibrary: FakeProvider, googleBooks: FakeProvider) {
+  return createIsbnValidationService({ cache, openLibrary, googleBooks, now: () => now });
+}
+
+function expectNotFound(result: IsbnValidationResult) {
+  expect(result.status).toBe('not_found');
+
+  if (result.status !== 'not_found') {
+    throw new Error('Se esperaba not_found');
+  }
+
+  return result;
+}
+
+describe('service de validación ISBN', () => {
+  it('devuelve no_isbn con el motivo elegido sin consultar proveedores', async () => {
+    const cache = new FakeCache();
+    const openLibrary = successfulProvider('open_library', [exactRecord]);
+    const googleBooks = successfulProvider('google_books', []);
+    const service = serviceWith(cache, openLibrary, googleBooks);
+
+    const result = await service.validate({
+      title: 'Libro casero',
+      authors: [],
+      noIsbnReason: 'self_published',
+    });
+
+    expect(result).toEqual({
+      status: 'no_isbn',
+      isSelfPublished: true,
+      noIsbnReason: 'self_published',
+    });
+    expect(openLibrary.calls).toEqual([]);
+    expect(googleBooks.calls).toEqual([]);
+    expect(cache.finds).toEqual([]);
+    expect(cache.saved).toEqual([]);
+  });
+
+  it('rechaza un libro sin ISBN sin motivo', async () => {
+    const service = serviceWith(
+      new FakeCache(),
+      successfulProvider('open_library', []),
+      successfulProvider('google_books', []),
+    );
+
+    await expect(service.validate({ title: 'Sin motivo', authors: [] })).rejects.toBeInstanceOf(
+      AppError,
+    );
+  });
+
+  it('devuelve invalid_isbn sin consultar ni guardar en caché', async () => {
+    const cache = new FakeCache();
+    const openLibrary = successfulProvider('open_library', [exactRecord]);
+    const googleBooks = successfulProvider('google_books', []);
+    const service = serviceWith(cache, openLibrary, googleBooks);
+
+    const result = await service.validate({ ...request, isbn: '9780306406158' });
+
+    expect(result).toEqual({ status: 'invalid_isbn' });
+    expect(openLibrary.calls).toEqual([]);
+    expect(googleBooks.calls).toEqual([]);
+    expect(cache.finds).toEqual([]);
+    expect(cache.saved).toEqual([]);
+  });
+
+  it('usa la caché vigente sin llamar a proveedores y devuelve verified', async () => {
+    const cache = new FakeCache({
+      isbn13,
+      source: 'open_library',
+      records: [exactRecord],
+      rawPayload: '{}',
+      fetchedAt: new Date('2026-11-29T12:00:00.000Z'),
+    });
+    const openLibrary = failingProvider('open_library');
+    const googleBooks = failingProvider('google_books');
+    const service = serviceWith(cache, openLibrary, googleBooks);
+
+    const result = await service.validate(request);
+
+    expect(result).toMatchObject({
+      status: 'verified',
+      isbn13,
+      registryTitle: 'El nombre de la rosa',
+      registryAuthors: ['Umberto Eco'],
+      differences: [],
+      checkedAt: now.toISOString(),
+    });
+    expect(openLibrary.calls).toEqual([]);
+    expect(googleBooks.calls).toEqual([]);
+    expect(cache.saved).toEqual([]);
+  });
+
+  it('recalcula mismatch con el título actual aunque la caché sea vigente', async () => {
+    const cache = new FakeCache({
+      isbn13,
+      source: 'open_library',
+      records: [exactRecord],
+      rawPayload: '{}',
+      fetchedAt: new Date('2026-11-29T12:00:00.000Z'),
+    });
+    const service = serviceWith(
+      cache,
+      failingProvider('open_library'),
+      failingProvider('google_books'),
+    );
+
+    const result = await service.validate({
+      ...request,
+      title: 'Un libro completamente distinto',
+    });
+
+    expect(result.status).toBe('mismatch');
+
+    if (result.status !== 'mismatch') {
+      throw new Error('Se esperaba mismatch');
+    }
+
+    expect(result.differences).toEqual([
+      {
+        field: 'title',
+        submitted: 'Un libro completamente distinto',
+        registry: 'El nombre de la rosa',
+      },
+    ]);
+  });
+
+  it('consulta proveedores con la caché vencida y guarda el resultado', async () => {
+    const cache = new FakeCache(null);
+    const openLibrary = successfulProvider('open_library', [exactRecord]);
+    const googleBooks = failingProvider('google_books');
+    const service = serviceWith(cache, openLibrary, googleBooks);
+
+    const result = await service.validate(request);
+
+    expect(result.status).toBe('verified');
+    expect(openLibrary.calls).toEqual([isbn13]);
+    expect(cache.saved).toHaveLength(1);
+    expect(cache.saved[0]).toMatchObject({
+      isbn13,
+      source: 'open_library',
+      records: [exactRecord],
+      fetchedAt: now,
+    });
+  });
+
+  it('no consulta Google Books si Open Library devuelve el ISBN exacto', async () => {
+    const cache = new FakeCache();
+    const openLibrary = successfulProvider('open_library', [exactRecord]);
+    const googleBooks = failingProvider('google_books');
+    const service = serviceWith(cache, openLibrary, googleBooks);
+
+    const result = await service.validate(request);
+
+    expect(result.status).toBe('verified');
+    expect(openLibrary.calls).toEqual([isbn13]);
+    expect(googleBooks.calls).toEqual([]);
+    expect(cache.saved).toHaveLength(1);
+    expect(cache.saved[0]?.source).toBe('open_library');
+  });
+
+  it('usa Google Books como respaldo si Open Library no tiene el registro exacto', async () => {
+    const cache = new FakeCache();
+    const openLibrary = successfulProvider('open_library', [otherEdition]);
+    const googleBooks = successfulProvider('google_books', [
+      { ...exactRecord, provider: 'google_books' },
+    ]);
+    const service = serviceWith(cache, openLibrary, googleBooks);
+
+    const result = await service.validate(request);
+
+    expect(result.status).toBe('verified');
+
+    if (result.status !== 'verified') {
+      throw new Error('Se esperaba verified');
+    }
+
+    expect(openLibrary.calls).toEqual([isbn13]);
+    expect(googleBooks.calls).toEqual([isbn13]);
+    expect(result.candidates).toHaveLength(1);
+    expect(result.candidates[0]?.isbn13).toBe(otherIsbn13);
+    expect(cache.saved[0]).toMatchObject({
+      source: 'both',
+      records: [otherEdition, { ...exactRecord, provider: 'google_books' }],
+    });
+  });
+
+  it('devuelve not_found si Open Library cae y Google Books no tiene el registro', async () => {
+    const cache = new FakeCache();
+    const openLibrary = failingProvider('open_library');
+    const googleBooks = successfulProvider('google_books', [otherEdition]);
+    const service = serviceWith(cache, openLibrary, googleBooks);
+
+    const result = expectNotFound(await service.validate(request));
+
+    expect(result.isbn13).toBe(isbn13);
+    expect(result.candidates).toHaveLength(1);
+    expect(openLibrary.calls).toEqual([isbn13]);
+    expect(googleBooks.calls).toEqual([isbn13]);
+    expect(cache.saved[0]?.source).toBe('google_books');
+  });
+
+  it('devuelve not_found en un resultado mixto si un proveedor completó la consulta', async () => {
+    const cache = new FakeCache();
+    const openLibrary = successfulProvider('open_library', [otherEdition]);
+    const googleBooks = failingProvider('google_books');
+    const service = serviceWith(cache, openLibrary, googleBooks);
+
+    const result = expectNotFound(await service.validate(request));
+
+    expect(result.candidates).toHaveLength(1);
+    expect(openLibrary.calls).toEqual([isbn13]);
+    expect(googleBooks.calls).toEqual([isbn13]);
+    expect(cache.saved).toHaveLength(1);
+    expect(cache.saved[0]?.source).toBe('open_library');
+  });
+
+  it('devuelve providers_unavailable y no guarda si ambos proveedores fallan', async () => {
+    const cache = new FakeCache();
+    const openLibrary = failingProvider('open_library');
+    const googleBooks = failingProvider('google_books');
+    const service = serviceWith(cache, openLibrary, googleBooks);
+
+    const result = await service.validate(request);
+
+    expect(result).toEqual({ status: 'providers_unavailable' });
+    expect(openLibrary.calls).toEqual([isbn13]);
+    expect(googleBooks.calls).toEqual([isbn13]);
+    expect(cache.saved).toEqual([]);
+  });
+
+  it('limita a cinco los candidatos ordenados por puntuación', async () => {
+    const cache = new FakeCache();
+    const editions = Array.from({ length: 8 }, (_, index) => ({
+      provider: 'google_books' as const,
+      isbn13: `97803064061${String(index).padStart(2, '0')}`,
+      title: `Edición ${index}`,
+      authors: ['Umberto Eco'],
+    }));
+    const openLibrary = successfulProvider('open_library', []);
+    const googleBooks = successfulProvider('google_books', editions);
+    const service = serviceWith(cache, openLibrary, googleBooks);
+
+    const result = expectNotFound(await service.validate(request));
+
+    expect(result.candidates).toHaveLength(5);
+
+    const scores = result.candidates.map((candidate) => candidate.score);
+
+    expect(scores).toEqual([...scores].sort((a, b) => b - a));
+    expect(cache.saved[0]?.records).toHaveLength(8);
+  });
+
+  it('comparte una sola consulta a proveedores para peticiones simultáneas', async () => {
+    const cache = new FakeCache();
+    let release: ((result: ProviderResult) => void) | undefined;
+    const pending = new Promise<ProviderResult>((resolve) => {
+      release = resolve;
+    });
+    const openLibrary = new FakeProvider('open_library', () => pending);
+    const googleBooks = failingProvider('google_books');
+    const service = serviceWith(cache, openLibrary, googleBooks);
+
+    const first = service.validate(request);
+    const second = service.validate(request);
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(openLibrary.calls).toEqual([isbn13]);
+
+    release?.(providerResult('open_library', [exactRecord]));
+
+    const [firstResult, secondResult] = await Promise.all([first, second]);
+
+    expect(firstResult.status).toBe('verified');
+    expect(secondResult.status).toBe('verified');
+    expect(openLibrary.calls).toEqual([isbn13]);
+    expect(cache.saved).toHaveLength(1);
+  });
+});

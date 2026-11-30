@@ -1,0 +1,256 @@
+# 09 — Changelog
+
+Lo más reciente arriba.
+
+## 2026-11-30 — T7: service de validación ISBN
+
+### Añadido
+- `apps/api/src/modules/isbn/isbn.service.ts`: orquestación de caché `isbnLookups`, Open Library
+  como fuente principal y Google Books como respaldo; clasificación `verified`/`mismatch`,
+  `not_found`, `invalid_isbn`, `no_isbn` y `providers_unavailable` (503), máximo de 5 candidatos y
+  single-flight por `isbn13`.
+- Relectura de caché dentro del vuelo compartido: dos peticiones simultáneas no duplican la
+  consulta ni la escritura, y una que llega tarde reutiliza la entrada recién guardada.
+- Los candidatos excluyen el registro exacto ya devuelto como `registryTitle`; se guardan todos
+  los registros del proveedor y su JSON crudo serializado en la caché.
+- 13 tests unitarios con proveedores y caché falsos: caché vigente/vencida, fallbacks, resultado
+  mixto, ambos caídos, comparación, límite de 5, `no_isbn`, `invalid_isbn` y single-flight. Ningún
+  test hace red real.
+- Informe `docs/informes/2026-11-30-t7-service-validacion.md`.
+
+### Verificado
+- `pnpm --filter @bookvault/api test`: 71 tests en verde.
+- `pnpm test`: 125 tests en verde (54 shared + 71 api).
+- `pnpm check` y `pnpm --filter @bookvault/api build` en verde.
+
+### Pendiente
+- T8: endpoint `POST /api/isbn/validate`, rate limit específico y cableado en `createApp`/`main`.
+
+## 2026-11-30 — T6: caché `isbnLookups`
+
+### Añadido
+- `apps/api/src/modules/isbn/isbn.model.ts`: colección `isbnLookups` con `isbn13`, `source`,
+  `records`, `rawPayload` y `fetchedAt`; índice único en `isbn13` e índice TTL de 30 días.
+- `apps/api/src/modules/isbn/isbn.repository.ts`: `findFresh`, `save` con upsert y comprobación
+  de edad en la aplicación.
+- `ensureIsbnLookupIndexes` para crear los índices de forma idempotente.
+- 5 tests de integración con `mongodb-memory-server`: alta/lectura, expiración, ISBN distinto,
+  upsert y ambos índices.
+- Informe `informes/2026-11-30-t6-cache-isbn.md`.
+
+### Verificado
+- `pnpm --filter @bookvault/api test`: 58 tests en verde.
+- `pnpm test`: 112 tests en verde (54 shared + 58 api).
+- `pnpm check` y `pnpm --filter @bookvault/api build` en verde.
+
+### Pendiente
+- T7: service de validación con fallback, comparación, candidatos y single-flight.
+
+## 2026-11-30 — T5: proveedor Google Books
+
+### Añadido
+- `apps/api/src/modules/isbn/providers/google-books.ts`: URL fija, `maxResults` acotado a 10,
+  clave de API opcional, varias ediciones como registros y portadas `https`.
+- 8 tests nuevos: URL con y sin clave, varias ediciones sin autoselección, candidatos puntuados
+  con `rankCandidates`, respuesta vacía, items sin título, timeout, 5xx, 429, JSON ilegible y
+  forma inesperada.
+- La puntuación y el recorte a cinco candidatos se aplican en el service (T7) con
+  `rankCandidates` de `@bookvault/shared`.
+- Informe `informes/2026-11-30-t5-google-books.md`.
+
+### Verificado
+- `pnpm --filter @bookvault/api test`: 53 tests en verde.
+- `pnpm test`: 107 tests en verde (54 shared + 53 api).
+- `pnpm check` y `pnpm --filter @bookvault/api build` en verde.
+
+### Pendiente
+- T6: modelo y repository de `isbnLookups` con índice único y TTL.
+
+## 2026-11-30 — T4: proveedor Open Library
+
+### Añadido
+- `apps/api/src/modules/isbn/providers/provider.ts`: interfaz común, `ProviderRecord`,
+  `ProviderResult` y `ProviderError` sin URL ni cuerpo.
+- `apps/api/src/modules/isbn/providers/http.ts`: `fetchJson` con `AbortSignal.timeout` y
+  `redirect: 'error'`.
+- `apps/api/src/modules/isbn/providers/open-library.ts`: URL fija, `OPEN_LIBRARY_UA`, mapeo de
+  título, autoría, año, editorial y portada `https`.
+- 13 tests nuevos: timeout, red, 5xx, 429, JSON ilegible, portada `http` descartada y URL no
+  filtrada.
+- Informe `informes/2026-11-30-t4-open-library.md`.
+
+### Verificado
+- `pnpm --filter @bookvault/api test`: 45 tests en verde.
+- `pnpm test`: 99 tests en verde (54 shared + 45 api).
+- `pnpm check` y `pnpm --filter @bookvault/api build` en verde.
+
+### Pendiente
+- T5: proveedor de Google Books y candidatos puntuados.
+
+## 2026-11-30 — T3: entorno y middleware de validación
+
+### Añadido
+- `apps/api/src/config/env.ts`: `PROVIDER_TIMEOUT_MS` (100–30000, 3000 por defecto),
+  `OPEN_LIBRARY_UA` y `GOOGLE_BOOKS_API_KEY` opcional; los errores no muestran valores.
+- `apps/api/src/shared/validate.ts`: `validateBody` con Zod, `400 validation_error` y detalles
+  limitados a ruta y mensaje.
+- Tests de las tres variables nuevas y del middleware, incluido un cuerpo con un valor secreto
+  que no debe aparecer en la respuesta.
+- Variables nuevas en `.env.example`, `docs/01_SETUP.md` y `docs/07_COMANDOS_Y_MANUAL.md`.
+- Informe `informes/2026-11-30-t3-entorno-middleware.md`.
+
+### Verificado
+- `pnpm --filter @bookvault/api test`: 32 tests en verde.
+- `pnpm test`: 86 tests en verde (54 shared + 32 api).
+- `pnpm check` y `pnpm --filter @bookvault/api build` en verde.
+
+### Pendiente
+- T4: interfaz de proveedor, `fetch` con timeout y Open Library.
+
+## 2026-11-30 — T2: contratos, comparación y puntuación
+
+### Añadido
+- `packages/shared/src/constants/isbn.ts`: estados, motivos, umbral 0,9, máximo de candidatos,
+  TTL, timeouts, límites y pesos de puntuación.
+- `packages/shared/src/schemas/isbn.ts`: request, response, candidato, diferencias y estados con
+  Zod; puerto `https` obligatorio en portadas.
+- `packages/shared/src/isbn/compare.ts`: normalización de texto, Levenshtein, autores y
+  clasificación `verified`/`mismatch`.
+- `packages/shared/src/isbn/scoring.ts`: puntuación, deduplicación, orden y tope de 5 candidatos.
+- `packages/shared/src/isbn/rules.ts`: guardado, cambio de ISBN y respuesta obsoleta.
+- 36 tests nuevos entre comparación, puntuación, reglas y esquemas.
+- Informe `informes/2026-11-30-t2-contratos-comparacion.md`.
+
+### Verificado
+- `pnpm --filter @bookvault/shared test`: 54 tests en verde.
+- `pnpm test`: 81 tests en verde (54 shared + 27 api).
+- `pnpm check` y `pnpm --filter @bookvault/shared build` en verde.
+
+### Pendiente
+- T3: entorno (`PROVIDER_TIMEOUT_MS`, `OPEN_LIBRARY_UA`, `GOOGLE_BOOKS_API_KEY`) y middleware de
+  validación.
+
+## 2026-11-30 — T1: núcleo ISBN en `@bookvault/shared`
+
+### Añadido
+- `packages/shared/src/isbn/checksum.ts`: validación módulo 11/10 y conversión ISBN-10→13.
+- `packages/shared/src/isbn/normalize.ts`: limpieza de guiones/espacios, `x` final y ceros a la
+  izquierda; devuelve el `isbn13` canónico.
+- `packages/shared/src/isbn/isbn.test.ts`: 13 tests de checksum, conversión y normalización.
+- Exportaciones nuevas en `packages/shared/src/index.ts`.
+- Informe `informes/2026-11-30-t1-nucleo-isbn.md`.
+
+### Verificado
+- `pnpm --filter @bookvault/shared test`: 18 tests en verde (5 de salud + 13 de ISBN).
+- `pnpm test`: 45 tests en verde (18 shared + 27 api).
+- `pnpm check` y `pnpm --filter @bookvault/shared build` en verde.
+
+### Pendiente
+- T2: contratos Zod, constantes, similitud, autoría y puntuación.
+
+## 2026-11-30 — spec 002 aprobada y plan/tareas redactados
+
+### Añadido
+- `specs/002-isbn/plan.md`: contratos, archivos, lógica pura, algoritmo, decisiones, seguridad y
+  estrategia de tests.
+- `specs/002-isbn/tasks.md`: 10 tareas de 20–30 minutos con criterio de "hecho cuando".
+- Endpoint propuesto `POST /api/isbn/validate`, que cubre los cinco estados incluido `no_isbn`.
+- Caché `isbnLookups` con índice único en `isbn13` y TTL de 30 días en `fetchedAt`.
+
+### Actualizado
+- `specs/002-isbn/spec.md` pasa a **aprobada**.
+- `specs/README.md`, `MEMORY.md`, `HANDOFF.md`, `ROADMAP.md` y `docs/SPEC.md` con el nuevo
+  estado.
+- Verificación repetida: 32 tests y `pnpm check` en verde; Mongo `healthy`.
+
+### Pendiente
+- Aprobar el plan y las tareas; después, implementar T1…T10. Sin código todavía.
+
+## 2026-11-30 — clarificación de la spec 002 (ISBN)
+
+### Decidido
+- `verified` exige título con similitud ≥ 0,9 y al menos un autor; año, editorial y colección
+  quedan como diferencias informativas.
+- `not_found` si al menos un proveedor completó una consulta válida; `503` solo si ninguno pudo.
+- Un `503` bloquea el guardado, no asigna estado y pide reintentar.
+- Google Books solo se consulta como respaldo de Open Library.
+- Elegir un candidato propone título, autoría y portada `https`, recalcula el estado y espera
+  confirmación.
+- `not_found` se cachea 30 días, sin refresco manual.
+- Timeouts de 3 s por proveedor y 8 s total, con consultas secuenciales.
+- Solo se aceptan guiones y espacios; el prefijo "ISBN", puntos y barras se rechazan.
+
+### Actualizado
+- `specs/002-isbn/spec.md`: requisitos, definiciones y dudas resueltas.
+- `MEMORY.md`, `HANDOFF.md`, `ROADMAP.md`, glosario e informe de la spec.
+
+### Pendiente
+- Aprobación explícita de la spec; después, plan y tareas. Sin código todavía.
+
+## 2026-11-30 — spec 002 del módulo ISBN (borrador)
+
+### Añadido
+- `specs/002-isbn/spec.md`: normalización y checksum ISBN-10/13, `isbn13` canónico, consulta
+  solo al enviar el formulario, proveedores Open Library y Google Books, timeout, caché de 30
+  días, estados `verified`/`mismatch`/`not_found`/`no_isbn`/`invalid_isbn`, distinción `503`,
+  flujo sin ISBN y hasta cinco candidatos puntuados.
+- 31 requisitos EARS, casos límite, fuera de alcance, nota de seguridad y 7 dudas abiertas.
+- Entrada de `002-isbn` en `specs/README.md` y términos de ISBN en `docs/00_GLOSARIO.md`.
+- Informe `informes/2026-11-30-spec-002-isbn.md` con el proceso y las dudas pendientes.
+
+### Actualizado
+- `MEMORY.md`, `HANDOFF.md`, `ROADMAP.md` y `docs/SPEC.md` con el estado de la spec 002.
+- Verificación repetida: 32 tests en verde, `pnpm check` en verde y Mongo `healthy`.
+
+### Pendiente
+- Aprobación de la spec; las dudas se resolvieron en la entrada superior. Todavía no se escribe
+  código del módulo ISBN.
+
+## 2026-11-30 — cierre de la base (spec 001 implementada)
+
+### Añadido
+- `apps/api/src/main.ts`: arranque *fail-fast*, `trust proxy` en producción y cierre ordenado
+  con `SIGTERM`/`SIGINT`.
+- Prueba de integración con `mongodb-memory-server` (27 tests de API en total).
+- `README.md` raíz con puesta en marcha y comandos.
+- Informe `informes/2026-11-30-t2-t7-t10-cierre-base.md`.
+
+### Verificado
+- Persistencia real: documento insertado sobrevive a `docker compose restart mongo`.
+- `/health` responde `{"status":"ok","db":"up"}` contra el contenedor.
+- `/openapi.json` y `/docs/` responden 200 en desarrollo; sin `x-powered-by`.
+- `pnpm test` (32), `pnpm check` y `pnpm build` en verde.
+
+### Corregido
+- El puerto 27017 vuelve a ocuparse al reiniciar porque el servicio de Windows `MongoDB 9.0`
+  arranca solo; el proyecto publica el contenedor en **27018**.
+
+### Cerrado
+- Spec `001-base` pasa a `implementada`; las 10 tareas y la validación están marcadas.
+
+## 2026-11-30 — primera sesión de construcción
+
+### Añadido
+- Monorepo pnpm con TypeScript estricto, ESLint y Prettier (T1).
+- `@bookvault/shared` con esquemas Zod de salud y 5 tests (T3).
+- `@bookvault/api`: entorno validado con Zod (T4), conexión con timeout, logger con redacción
+  y `AppError` (T5).
+- App Express con `/health` inyectable y 200/503 exactos (T6).
+- OpenAPI 3.1 generado desde Zod con Swagger solo en desarrollo/test (T8).
+- helmet, CORS con callback, rate limit y límite de body (T9).
+- Documentación PBL completa (`docs/00…09`, `HANDOFF`, `SPEC`, `ROADMAP`, informes).
+
+### Cambiado
+- `pnpm` fijado a 10.34.9 aunque la máquina tenga 12.4.2.
+- Plan de OpenAPI anotado como `object` para evitar TS2742.
+
+### Corregido
+- `extendZodWithOpenApi` faltante.
+- CORS emitiendo cabecera a orígenes ajenos.
+- Entorno de Docker: junction colgante, instalación fallida y `PATH` viejo.
+
+### Eliminado
+- Plantilla suelta `specs/spec.md` (movida a `docs/templates/spec.md`).
+
+### Pendiente
+- T2 (verificación de persistencia), T7 (arranque real) y T10 (cierre).
