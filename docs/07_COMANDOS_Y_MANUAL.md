@@ -55,6 +55,12 @@ curl http://localhost:4000/health
 | Ruta | Cuándo | Qué devuelve |
 | --- | --- | --- |
 | `GET /health` | siempre | 200 sano / 503 degradado |
+| `POST /api/isbn/validate` | al enviar el formulario | validación ISBN: `verified`, `mismatch`, `not_found`, `no_isbn` o `invalid_isbn` |
+| `POST /api/books` | alta | `201 { data }`; `400`, `409` o `503` si falla la validación |
+| `GET /api/books` | listado | `200 { data, meta }`; admite `page`, `limit`, `q`, `status` y `sort` |
+| `GET /api/books/:id` | ficha | `200 { data }` o `404 book_not_found` |
+| `PATCH /api/books/:id` | edición parcial | `200 { data }`; `null` vacía un opcional |
+| `DELETE /api/books/:id` | borrado permanente | `204` sin cuerpo |
 | `GET /openapi.json` | development y test | documento OpenAPI 3.1 |
 | `GET /docs/` | development y test | Swagger UI |
 

@@ -6,8 +6,8 @@
 | --- | --- | --- | --- |
 | F0 | Gobernanza: constitución, plantillas y proceso SDD | ✅ hecho | — |
 | F1 | Base ejecutable: monorepo, salud, contratos, seguridad | ✅ hecho (30/11/2026) | RF-01…RF-06 |
-| F2 | Módulo ISBN: checksum, normalización, proveedores y caché | 🔄 implementación en curso, T1–T6 hechas (30/11/2026) | RF-11, RF-12 |
-| F3 | CRUD de libros con validación y OpenAPI | ⬜ pendiente | RF-10 |
+| F2 | Módulo ISBN: checksum, normalización, proveedores y caché | ✅ implementada (30/11/2026), T1–T10 | RF-11, RF-12 |
+| F3 | CRUD de libros con validación y OpenAPI | ✅ implementada (30/11/2026) | RF-10 |
 | F4 | Frontend: tokens, shell, listado, detalle y formulario | ⬜ pendiente | RF-13 |
 | F5 | Despliegue en Hetzner, backups y e2e | ⬜ pendiente | — |
 
@@ -32,8 +32,25 @@ Detalle vivo en [`../specs/001-base/tasks.md`](../specs/001-base/tasks.md).
 
 | Paso | Estado |
 | --- | --- |
-| Spec `002-isbn` | ✅ aprobada |
+| Spec `002-isbn` | ✅ implementada |
 | Plan y tareas | ✅ aprobados |
-| Implementación y validación | 🔄 T1–T6 hechas; T7…T10 pendientes |
+| Implementación y validación | ✅ T1–T10; 135 tests; demo real y MongoDB MCP el 30/11/2026 |
 
 Spec: [`../specs/002-isbn/spec.md`](../specs/002-isbn/spec.md).
+
+**Deuda de seguridad:** `pnpm audit` sigue marcando `zod` (alta) y `vitest`/`tinypool` (críticas de
+desarrollo). El salto a `zod` 4 + `zod-to-openapi` 9 + `vitest` 5 se hará en una spec de
+mantenimiento.
+
+## F3 en detalle
+
+| Paso | Estado |
+| --- | --- |
+| Clarificación de la spec `003-books` | ✅ 30/11/2026 |
+| Spec aprobada | ✅ solo API; UI en la 004 |
+| Plan y tareas | ✅ T1–T10 |
+| Implementación y validación | ✅ 238 tests, demo real y MongoDB MCP el 30/11/2026 |
+
+Decisiones: PATCH parcial, orden por alta descendente, búsqueda multi-palabra por
+título/autoría/ISBN, borrado permanente, rate limit global y sinopsis del registro editable.
+Spec: [`../specs/003-books/spec.md`](../specs/003-books/spec.md).

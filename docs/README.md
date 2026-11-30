@@ -5,11 +5,12 @@ construyendo BookVault, por qué se toma cada decisión y cómo reproducirlo des
 
 ## Estado (30/11/2026)
 
-- **Fase actual:** spec `002-isbn` en curso, **T1–T8 hechas** (núcleo, proveedores, caché,
-  service y endpoint).
-- **Tests:** 134 en verde (54 de `@bookvault/shared`, 80 de `@bookvault/api`).
-- **Siguiente:** T9, documentar `POST /api/isbn/validate` en OpenAPI.
-- **Sin catálogo ni interfaz todavía:** no hay libros ni frontend.
+- **Fase actual:** specs `002-isbn` y `003-books` **implementadas**; API del catálogo completa.
+- **Tests:** 238 en verde (97 de `@bookvault/shared`, 141 de `@bookvault/api`).
+- **Siguiente:** spec 004, el frontend sobre `/api/books`.
+- **Sin interfaz todavía:** no hay `apps/web`; la API ya permite crear y consultar libros.
+- **Deuda de seguridad:** `pnpm audit` marca `zod` (alta) y `vitest`/`tinypool` (críticas de
+  desarrollo); el salto mayor queda para una spec de mantenimiento.
 
 ## Cómo leer esta documentación
 
@@ -43,4 +44,5 @@ construyendo BookVault, por qué se toma cada decisión y cómo reproducirlo des
 - `constitution.md` — 6 principios innegociables.
 - `templates/` — plantillas de spec, plan y tareas.
 - `../specs/001-base/` — spec, plan y tareas de la base ejecutable.
+- `../specs/003-books/` — spec, plan y tareas del catálogo (implementado).
 - `../DESIGN.md` — especificación visual de la interfaz.

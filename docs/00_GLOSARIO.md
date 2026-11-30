@@ -195,6 +195,37 @@ de considerarse vencida.
 proveedores), `no_isbn` (sin ISBN con motivo) e `invalid_isbn` (checksum o formato incorrecto).
 **Regla:** solo `invalid_isbn` impide guardar; el resto se guarda con aviso.
 
+### Sinopsis
+**Definición simple:** el texto de presentación de la obra, como la contraportada.
+**Técnica:** campo opcional de 4.000 caracteres como máximo; se toma del registro del ISBN cuando
+existe y el usuario puede corregirla.
+**Regla:** no interviene en `verified`/`mismatch` ni en la búsqueda; al cambiar el ISBN se descarta
+la del registro anterior.
+
+### PATCH y edición parcial
+**Definición simple:** una edición que solo cambia los campos enviados.
+**Técnica:** método HTTP `PATCH`; un campo ausente se conserva y un `null` lo vacía.
+**Analogía:** corregir una línea de una ficha en vez de reescribir la ficha entera.
+
+### Paginación
+**Definición simple:** dividir un listado largo en páginas numeradas.
+**Técnica:** `page` y `limit`; la respuesta añade `total` y `totalPages`, y el límite tiene un
+máximo para no pedir el catálogo completo.
+**En este proyecto:** 20 libros por página y máximo de 100.
+
+### Índice único parcial
+**Definición simple:** una regla de la base de datos que impide repetir un valor, pero solo en los
+documentos que tienen ese campo.
+**Técnica:** índice de MongoDB con `unique: true` y `partialFilterExpression`; los libros sin ISBN
+no participan.
+**Por qué:** garantiza que dos altas simultáneas no guarden el mismo ISBN.
+
+### `$regex` escapado
+**Definición simple:** buscar un texto literal dentro de otro sin que signos como `.*` se
+interpreten como comodines.
+**Técnica:** `escapeRegex` sustituye los metacaracteres antes de construir el `$regex` de Mongo.
+**Por qué:** evita inyección de patrones y búsquedas accidentales costosas.
+
 ## Proceso
 
 ### SDD (Spec-Driven Development)

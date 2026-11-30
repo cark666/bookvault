@@ -59,12 +59,12 @@ en dos antes de seguir.
     activa; `createApp` recibe el lookup inyectado y `main.ts` construye service, providers y
     caché; Supertest cubre todos los códigos y `/health` sigue intacto.
 
-- [ ] **T9. OpenAPI y documentación del contrato.** Contrato
+- [x] **T9. OpenAPI y documentación del contrato.** Contrato
   - Hecho cuando: `/openapi.json` contiene `POST /api/isbn/validate`, el body, los cinco estados,
     las respuestas `200`, `400`, `404`, `429` y `503`, y ejemplos sin datos personales; el test de
     OpenAPI lo comprueba; Swagger sigue desactivado fuera de desarrollo y test.
 
-- [ ] **T10. Validación y cierre.** RF-1…RF-31 del módulo
+- [x] **T10. Validación y cierre.** RF-1…RF-31 del módulo
   - Hecho cuando: `pnpm test`, `pnpm check` y `pnpm build` terminan en 0; la demo manual con un
     ISBN real verificado, uno con discrepancia, uno no encontrado y un checksum erróneo funciona;
     un proveedor caído simulado devuelve `503` y no `not_found`; MongoDB MCP confirma el documento
@@ -74,9 +74,15 @@ en dos antes de seguir.
 
 ## Validación
 
-- [ ] `pnpm test` y `pnpm check` en verde en los paquetes afectados.
-- [ ] `pnpm --filter @bookvault/api build` sin errores.
-- [ ] OpenAPI actualizado y `/openapi.json` válido con la ruta y los cinco estados.
-- [ ] Verificación manual con proveedores reales y caída simulada; MongoDB MCP para `isbnLookups`
+- [x] `pnpm test` y `pnpm check` en verde en los paquetes afectados.
+- [x] `pnpm --filter @bookvault/api build` sin errores.
+- [x] OpenAPI actualizado y `/openapi.json` válido con la ruta y los cinco estados.
+- [x] Verificación manual con proveedores reales y caída simulada; MongoDB MCP para `isbnLookups`
       e índices. Chrome DevTools no aplica: no hay UI en esta spec.
-- [ ] Spec y `MEMORY.md` actualizados; cambios sin commitear.
+- [x] Spec y `MEMORY.md` actualizados; cambios sin commitear.
+
+## Nota de seguridad pendiente
+
+- `pnpm audit` detecta una vulnerabilidad alta en `zod` (<4.6.6) y dos críticas de desarrollo en
+  `vitest`/`tinypool`. Corregirlas exige un salto mayor (`zod` 4 + `zod-to-openapi` 9 + `vitest` 5),
+  fuera del alcance de esta spec. Queda registrado para una spec de mantenimiento.

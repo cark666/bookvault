@@ -1,8 +1,14 @@
 # Spec 002 — Validación y normalización de ISBN
 
-Estado: aprobada
+Estado: implementada
 
-Aprobada el 30/11/2026. Dudas de clarificación resueltas.
+Implementada el 30/11/2026. Validación manual con proveedores reales, caída simulada y MongoDB
+MCP completada.
+
+**Revisión 003 (30/11/2026):** la spec `003-books` añade `registrySynopsis` opcional a las
+respuestas `verified` y `mismatch` para que el catálogo guarde la sinopsis del registro. No cambia
+estados, comparación ni caché: el campo es informativo, se obtiene de Google Books o de la
+descripción de la edición de Open Library, se limpia y se guarda con el resto del registro.
 
 ## Contexto y objetivo
 
@@ -48,7 +54,8 @@ API y la futura interfaz apliquen exactamente el mismo criterio.
   antes de comparar o guardar.
 - **`isbn13` canónico**: ISBN-13 normalizado que identifica la consulta, la caché y el libro,
   aunque el usuario haya escrito un ISBN-10.
-- **Registro**: conjunto de datos bibliográficos que devuelve un proveedor para un ISBN.
+- **Registro**: conjunto de datos bibliográficos que devuelve un proveedor para un ISBN; incluye
+  título y autoría y, cuando está disponible, sinopsis.
 - **Candidato**: registro o edición que devuelve un proveedor y que el usuario puede elegir.
 - **Puntuación**: valor calculado para ordenar candidatos por parecido con el ISBN y los datos
   del formulario.
@@ -131,7 +138,8 @@ API y la futura interfaz apliquen exactamente el mismo criterio.
 - RF-21: CUANDO cambian el título o la autoría después de una consulta, EL SISTEMA recalcula
   `verified` o `mismatch` con los registros ya obtenidos antes de guardar.
 - RF-22: CUANDO cambia el ISBN de un libro existente, EL SISTEMA descarta `registryTitle`,
-  `registryAuthors` y `differences` anteriores, y vuelve a validar antes de guardar.
+  `registryAuthors`, `registrySynopsis` y `differences` anteriores, y vuelve a validar antes de
+  guardar.
 - RF-23: SI llega una respuesta de consulta después de que el usuario haya cambiado el ISBN,
   ENTONCES EL SISTEMA descarta esa respuesta y no modifica el estado del ISBN actual.
 
@@ -157,6 +165,9 @@ API y la futura interfaz apliquen exactamente el mismo criterio.
   exige un registro real con ISBN coincidente y los datos de coincidencia.
 - RF-31: EL SISTEMA descarta cualquier `coverUrl` que no use `https` y limpia los textos del
   proveedor antes de mostrarlos o guardarlos.
+- RF-32: CUANDO el registro exacto incluye sinopsis, EL SISTEMA la devuelve como
+  `registrySynopsis` opcional en `verified` y `mismatch`; su ausencia, su longitud excesiva o un
+  fallo al recuperarla no alteran el estado ni invalidan la consulta.
 
 ## Requisitos no funcionales
 

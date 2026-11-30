@@ -2,6 +2,143 @@
 
 Lo más reciente arriba.
 
+## 2026-11-30 — spec 003 implementada: catálogo CRUD
+
+### Añadido
+- `packages/shared`: constantes de libros, esquemas Zod (libro, resumen, alta, `PATCH`, listado,
+  id), `normalizeSearchText`, `buildBookSearchText`, `escapeRegex`, `buildPaginationMeta`,
+  `sanitizePlainText`, `truncateText`, `normalizeSynopsisText` y `recalculateValidation`.
+- Sinopsis en el módulo ISBN: `ProviderRecord.synopsis`, `registrySynopsis` opcional en
+  `verified`/`mismatch`, `description` de Google Books, descripción best-effort de la edición de
+  Open Library y persistencia en `isbnLookups`.
+- `apps/api/src/modules/books/`: modelo Mongoose, repositorio, service, controladores y rutas con
+  las cinco operaciones de `/api/books`.
+- `apps/api/src/shared/validate.ts`: `validateQuery` y `validateParams` sobre `res.locals`, y
+  helpers tipados para leerlos (Express 5 no permite reasignar `req.query`).
+- Índices de `books`: único parcial de `isbn13` (`$type: 'string'`), orden por `createdAt` y
+  filtro por `validation.status`; `ensureBookIndexes()` al arrancar.
+- OpenAPI de las cinco rutas con query, params, sobres y respuestas `200/201/204/400/404/409/429/503`.
+- Informe `docs/informes/2026-11-30-spec-003-implementacion.md`.
+
+### Decidido
+- La búsqueda exige todas las palabras con `$and`, en cualquier orden y campo, sobre `searchText`
+  normalizado y con `$regex` escapado.
+- El listado devuelve resúmenes sin sinopsis ni registro; la ficha devuelve el libro completo.
+- `PATCH` usa `null` para vaciar; `undefined` conserva. Quitar el ISBN exige motivo y conserva la
+  sinopsis del libro.
+- Cambiar el ISBN descarta el registro anterior y la sinopsis previa; sin sinopsis nueva en la
+  edición, se usa la del registro o se queda sin ella.
+- Cambiar solo título o autoría recalcula el estado sin red y conserva `checkedAt`.
+- Las entradas de caché anteriores a esta spec no tienen sinopsis: el campo es opcional y no
+  invalida la caché.
+
+### Verificado
+- `pnpm test`: 238 tests en verde (97 shared + 141 api).
+- `pnpm check` y `pnpm build`: en verde.
+- Demo contra Mongo 27018: verified 201, no_isbn 201, duplicado 409, checksum 400, listado con
+  metadatos, búsqueda multi-palabra, filtro, 400/404 de id, PATCH `mismatch` con `checkedAt`
+  intacto, borrado 204/404 y ISBN reutilizado.
+- MongoDB MCP: colecciones `books` e `isbnLookups`; 2 libros, 4 entradas de caché y ningún
+  `rawPayload` en libros; índices únicos y de consulta creados.
+- `pnpm audit`: 6 avisos (1 alta, 2 críticas, 3 moderadas) de `zod` y `vitest`.
+
+### Cerrado
+- Spec `003-books` y T1–T10 quedan **implementadas**; `specs/README.md`, `ROADMAP.md`, `SPEC.md`,
+  `MEMORY.md`, `HANDOFF.md` y `docs/README.md` actualizados.
+
+### Pendiente
+- Spec 004: frontend (tokens, shell, listado, detalle y formulario).
+- Mantenimiento: zod 4, zod-to-openapi 9 y vitest 5 para cerrar el audit.
+
+## 2026-11-30 — spec 003 aprobada, plan y tareas del catálogo
+
+### Decidido
+- Clarificación con el mantenedor: la 003 es **solo API** (la UI es la 004), PATCH parcial con
+  `null` para vaciar opcionales, orden por fecha de alta descendente, búsqueda por título, autoría
+  e ISBN, autoría vacía permitida, borrado permanente, rate limit global de 100/min y candidatos
+  de `not_found` fuera de la ficha.
+- Se añade `synopsis` opcional al libro: se toma del registro cuando exista y es editable; no
+  interviene en la validación ni en la búsqueda. Al cambiar el ISBN se descarta.
+- `packages/shared` gana constantes, esquemas y helpers de catálogo; la spec 002 añade
+  `registrySynopsis` opcional a `verified`/`mismatch`.
+
+### Añadido
+- `specs/003-books/spec.md` actualizada a **aprobada** con 41 requisitos EARS, sinopsis, PATCH y
+  tabla de decisiones de clarificación; sin dudas abiertas.
+- `specs/003-books/plan.md`: contratos, colección `books`, índices (único parcial de `isbn13`),
+  búsqueda con `searchText`, algoritmo de alta/edición/listado/borrado, seguridad y tests.
+- `specs/003-books/tasks.md`: 10 tareas con "hecho cuando".
+- Revisión de `specs/002-isbn/spec.md` (RF-22 y RF-32) para la sinopsis del registro.
+- Informe `docs/informes/2026-11-30-spec-003-plan.md`.
+
+### Actualizado
+- `specs/README.md`, `MEMORY.md`, `HANDOFF.md`, `ROADMAP.md` y `docs/SPEC.md` con la 003 aprobada.
+
+### Pendiente
+- Aprobar el plan y las tareas; después, implementar T1–T10. Sin código todavía.
+
+## 2026-11-30 — T10: validación manual y cierre de la spec 002
+
+### Añadido
+- Validación manual contra proveedores reales con `POST /api/isbn/validate`:
+  - `verified` 200 con `9780141439518` (*Pride and Prejudice*, Jane Austen).
+  - `mismatch` 200 reutilizando la caché y cambiando título, autoría, año y editorial.
+  - `not_found` 404 con `9784242424244`.
+  - `invalid_isbn` 400 con checksum alterado.
+  - `no_isbn` 200 con `noIsbnReason: "old"`.
+- Caída simulada de ambos proveedores con `--use-env-proxy` y un proxy inválido: 503
+  `providers_unavailable`, sin confundirse con `not_found`.
+- MongoDB MCP contra `mongodb://localhost:27018/bookvault`:
+  - 4 documentos en `isbnLookups` con `isbn13`, `source`, `records`, `rawPayload` y `fetchedAt`.
+  - Índice único `isbn13_1` y TTL `fetchedAt_1` con `expireAfterSeconds: 2592000`.
+  - El `503` no generó entrada de caché.
+- Informe `docs/informes/2026-11-30-t10-validacion-cierre.md`.
+
+### Cerrado
+- `specs/002-isbn/spec.md` pasa a **implementada**; T10 y la validación de `tasks.md` quedan
+  marcadas.
+- `specs/README.md`, `docs/ROADMAP.md`, `docs/SPEC.md`, `docs/README.md`, `MEMORY.md` y
+  `HANDOFF.md` actualizados.
+
+### Verificado
+- `pnpm test`: 135 tests en verde (54 shared + 81 api).
+- `pnpm check` y `pnpm build`: en verde.
+- `/openapi.json` y `/docs/`: 200 con la ruta ISBN documentada.
+
+### Pendiente
+- **Deuda de seguridad**: `pnpm audit` marca `zod` (alta) y `vitest`/`tinypool` (críticas de
+  desarrollo). El salto a `zod` 4 + `zod-to-openapi` 9 + `vitest` 5 se hará en una spec de
+  mantenimiento antes del despliegue.
+- Siguiente funcionalidad: spec 003, CRUD de libros con validación y OpenAPI.
+
+## 2026-11-30 — T9: OpenAPI del endpoint ISBN
+
+### Añadido
+- `apps/api/src/docs/openapi.ts`: registra `POST /api/isbn/validate` con body obligatorio,
+  `IsbnValidateRequest`, `IsbnValidateSuccessResponse` (`verified`, `mismatch`, `no_isbn`),
+  `IsbnNotFoundResponse` y `IsbnErrorResponse`.
+- Documentadas las respuestas `200`, `400`, `404`, `429` y `503`, la diferencia entre
+  `not_found` y proveedor caído, los cinco estados y el límite de 10 validaciones por minuto.
+- Ejemplos públicos para request, `verified`, `mismatch`, `no_isbn`, `invalid_isbn`,
+  `validation_error`, `not_found`, `too_many_requests` y `providers_unavailable`.
+- Test de OpenAPI que comprueba la ruta, el body, los cinco estados, las cinco respuestas y los
+  ejemplos sin datos personales.
+- Informe `docs/informes/2026-11-30-t9-openapi.md`.
+
+### Decidido
+- El esquema de respuesta 200 reutiliza los esquemas compartidos y muestra los tres estados
+  guardables; el 404 usa el esquema específico de `not_found` para no mezclarlo con errores.
+- No se duplican esquemas a mano: todo se genera desde `packages/shared`.
+
+### Verificado
+- `pnpm --filter @bookvault/api test`: 81 tests en verde.
+- `pnpm test`: 135 tests en verde (54 shared + 81 api).
+- `pnpm check` y `pnpm --filter @bookvault/api build` en verde.
+- `/openapi.json` generado con la ruta, el body y las cinco respuestas.
+
+### Pendiente
+- T10: validación manual con proveedores reales, MongoDB MCP, índices y cierre de la spec.
+
 ## 2026-11-30 — T8: endpoint y cableado
 
 ### Añadido

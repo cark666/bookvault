@@ -1,8 +1,9 @@
 # SPEC — contrato del proyecto
 
-**Estado:** v0.1 — base técnica en construcción
+**Estado:** v0.4 — catálogo de libros implementado; falta el frontend (spec 004)
 **Fuente de verdad detallada:** [`../specs/001-base/spec.md`](../specs/001-base/spec.md)
-**Módulo ISBN (aprobado):** [`../specs/002-isbn/spec.md`](../specs/002-isbn/spec.md)
+**Módulo ISBN (implementado):** [`../specs/002-isbn/spec.md`](../specs/002-isbn/spec.md)
+**Catálogo de libros (implementado):** [`../specs/003-books/spec.md`](../specs/003-books/spec.md)
 
 BookVault gestiona una biblioteca personal de libros con validación por ISBN contra Open
 Library y Google Books. Un solo usuario, sin cuentas. El catálogo debe ser fiable: cada libro
@@ -25,9 +26,9 @@ Autenticación, CRUD de libros, proveedores ISBN, interfaz de usuario y desplieg
 
 ## Requisitos futuros (resumen)
 
-- **RF-10** Alta, consulta, edición y borrado de libros.
-- **RF-11** Checksum ISBN obligatorio y normalización (en curso, spec 002).
-- **RF-12** Validación contra proveedores con caché de 30 días (en curso, spec 002).
+- **RF-10** Alta, consulta, edición y borrado de libros (spec 003, implementada).
+- **RF-11** Checksum ISBN obligatorio y normalización (implementado, spec 002).
+- **RF-12** Validación contra proveedores con caché de 30 días (implementado, spec 002).
 - **RF-13** Interfaz monocroma con estados de validación.
 
 Cada uno tendrá su propia spec en `specs/NNN-*/`; este archivo solo resume el contrato.

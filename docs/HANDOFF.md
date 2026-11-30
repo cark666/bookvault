@@ -1,68 +1,60 @@
 # HANDOFF — relevo de sesión
 
-**Fecha:** 30/11/2026 · **Spec:** `001-base` implementada; `002-isbn` en curso · **T1–T8:** hechas · **Tests:** 134 en verde
+**Fecha:** 30/11/2026 · **Specs:** 001, 002 y 003 implementadas · **Tests:** 238 en verde
 
 ## Si abres esto en frío
 
-BookVault es una biblioteca personal de libros (un solo usuario) con validación por ISBN. La
-base técnica ya funciona y el módulo ISBN está **en implementación** (T1–T8: núcleo, proveedores,
-caché, service y endpoint). Todavía no hay catálogo ni interfaz.
+BookVault es una biblioteca personal de libros (un solo usuario) con validación por ISBN. La base,
+el módulo ISBN y el **catálogo CRUD** están implementados. Falta la interfaz (spec 004).
 
-1. Lee `docs/03_PASO_A_PASO.md` (pasos 1–8) y `docs/05_ERRORES_Y_SOLUCIONES.md`.
-2. `pnpm install` → `pnpm test` (125 tests) → `pnpm check`.
-3. `docker compose up -d` y comprueba `healthy` en el contenedor `bookvault-mongo` (puerto 27018).
-4. Sigue `specs/002-isbn/tasks.md`: T1–T8 están hechas y la siguiente es T9.
+1. Lee `docs/03_PASO_A_PASO.md` (pasos 1–8), `docs/02_ARQUITECTURA.md` y
+   `docs/05_ERRORES_Y_SOLUCIONES.md`.
+2. `pnpm install` → `pnpm test` (238 tests) → `pnpm check` → `pnpm build`.
+3. `docker compose up -d` y comprueba `healthy` en `bookvault-mongo` (puerto 27018).
+4. El siguiente trabajo es la **spec 004**: frontend sobre el contrato de `/api/books`.
 
 ## Qué funciona hoy
 
 - Monorepo pnpm con TypeScript estricto, ESLint y Prettier.
-- `@bookvault/shared`: contrato Zod de salud con 5 tests.
-- `@bookvault/api`: entorno validado, conexión con timeout, logger redactado, `AppError`,
-  `/health` 200/503, OpenAPI 3.1, Swagger en dev/test, helmet, CORS con callback, rate limit,
-  límite de body y cierre ordenado con `SIGTERM`.
-- MongoDB 7 en Docker con volumen persistente y healthcheck.
-- Spec `002-isbn` y plan **aprobados** con 31 requisitos EARS y 10 tareas.
-- **T1 hecha**: `normalizeIsbn`, checksum ISBN-10/13 y conversión a ISBN-13 en
-  `packages/shared/src/isbn/`.
-- **T2 hecha**: contratos Zod, constantes, similitud de título, autoría, puntuación de candidatos
-  y helpers de guardado/edición.
-- **T3 hecha**: `PROVIDER_TIMEOUT_MS`, `OPEN_LIBRARY_UA` y `GOOGLE_BOOKS_API_KEY` validados;
-  `validateBody` responde 400 sin filtrar valores.
-- **T4 hecha**: interfaz de proveedor, `fetchJson` con timeout/`redirect: 'error'` y Open Library
-  con fixtures de éxito, vacío, timeout, 5xx, 429 y JSON ilegible.
-- **T5 hecha**: Google Books como respaldo, `maxResults` acotado, varias ediciones devueltas sin
-  autoselección y portadas `http` descartadas.
-- **T6 hecha**: modelo `isbnLookups` con índice único y TTL de 30 días, repository con upsert y
-  comprobación de edad.
-- **T7 hecha**: service de validación con caché vigente/vencida, Open Library → Google Books,
-  `verified`/`mismatch`, `not_found`, `invalid_isbn`, `no_isbn`, `providers_unavailable`,
-  máximo de 5 candidatos y single-flight por `isbn13`.
-- **T8 hecha**: `POST /api/isbn/validate` con `validateBody`, rate limit propio de 10/min,
-  `200`/`400`/`404`/`429`/`503`, inyección del service en `createApp` y construcción de
-  proveedores, caché e índices en `main.ts`. 134 tests en total (54 shared + 80 api).
+- `@bookvault/shared`: contratos de salud, ISBN y libros; checksum, comparación, puntuación,
+  búsqueda normalizada, paginación, limpieza de texto y recálculo de validación.
+- `@bookvault/api`: entorno validado, Mongo con timeout, logger redactado, `AppError`, `/health`,
+  OpenAPI 3.1, Swagger en dev/test, helmet, CORS con callback, rate limit global y cierre ordenado.
+- **Spec 002**: `POST /api/isbn/validate` con caché de 30 días, Open Library → Google Books,
+  single-flight, `503` para proveedores caídos y `registrySynopsis` best-effort.
+- **Spec 003**: `/api/books` con las cinco operaciones:
+  - alta con ISBN (validación en servidor, 409 duplicado, 503 proveedores) o sin ISBN (`no_isbn`);
+  - listado paginado con búsqueda multi-palabra sin acentos, filtro por estado y orden;
+  - ficha completa;
+  - `PATCH` parcial con `null` para vaciar, revalidación al cambiar ISBN y recálculo local al
+    cambiar título o autoría;
+  - borrado permanente que libera el ISBN.
+- Colección `books` con índice único parcial de `isbn13`, índice de orden y de filtro por estado.
+- OpenAPI documenta las cinco rutas, query, params, sobres y errores `400/404/409/429/503`.
 
 ## Verificación ya hecha
 
 | Prueba | Resultado |
 | --- | --- |
 | `pnpm install` | lockfile al día |
-| `pnpm test` | 134 tests en verde (54 shared + 80 api) |
+| `pnpm test` | 238 tests en verde (97 shared + 141 api) |
 | `pnpm check` | typecheck + lint en verde |
-| `pnpm --filter @bookvault/api build` | compila sin errores |
-| `docker compose up -d` | `bookvault-mongo` en `healthy` |
 | `pnpm build` | shared y api compilan |
-| `GET /health` | `{"status":"ok","db":"up"}` |
-| Arranque real con Mongo en Docker | `/health` 200 y `POST /api/isbn/validate` con checksum erróneo 400 |
-| `GET /openapi.json` y `/docs/` | 200 en desarrollo |
+| `docker compose up -d` | `bookvault-mongo` en `healthy` (27018) |
+| Demo `POST /api/books` | verified 201, no_isbn 201, duplicado 409, checksum 400 |
+| Demo listado | paginación, búsqueda multi-palabra, filtro `no_isbn`, id inválido 400 |
+| Demo PATCH | título → `mismatch` con `checkedAt` intacto; quitar ISBN → `no_isbn` |
+| Demo DELETE | 204, segundo borrado 404 y ISBN reutilizable después |
+| MongoDB MCP | 2 libros, 4 entradas de caché y cero `rawPayload` en `books` |
+| Índices `books` | único parcial `isbn13`, `createdAt`, `validation.status` |
+| `pnpm audit` | ⚠️ 6 avisos (1 alta, 2 críticas, 3 moderadas) de `zod` y `vitest` |
 
 ## Siguiente paso
 
-Continuar por **T9**: documentar `POST /api/isbn/validate` en OpenAPI 3.1 con body, cinco estados y
-respuestas `200`, `400`, `404`, `429` y `503`, sin datos personales. Después T10 (validación y
-cierre).
-
-Recordatorio del plan: `POST /api/isbn/validate`, caché de registros (no de estados), proveedores
-secuenciales con timeout de 3 s y `404` para `not_found` / `503` para caída de proveedores.
+Abrir la **spec 004** con el frontend: tokens y shell, listado con estados de carga/vacío/error,
+ficha, formulario con buscador por ISBN y avisos de validación. Consumirá `/api/books` y
+`/api/isbn/validate`; ninguna llamada a proveedores desde el navegador. Antes de desplegar,
+resolver la deuda de `pnpm audit` en una spec de mantenimiento.
 
 ## Comandos que importan
 
@@ -77,10 +69,13 @@ node --env-file=apps/api/.env apps/api/dist/main.js
 
 ## Trampas conocidas
 
-- **27017 ocupado**: el servicio de Windows `MongoDB 9.0` arranca solo. Nuestro contenedor usa
-  **27018** y `.env` apunta ahí.
-- **`PATH` viejo**: si Docker no se reconoce o falla `docker-credential-desktop`, antepón
+- **27017 ocupado**: el servicio Windows `MongoDB 9.0` arranca solo. El contenedor usa **27018**.
+- **Docker apagado**: `docker compose` falla con `npipe`; abre Docker Desktop y espera a `healthy`.
+- **`PATH` viejo**: si `docker-credential-desktop` falla, antepón
   `C:\Program Files\Docker\Docker\resources\bin` o abre una terminal nueva.
-- **Junction colgante**: se eliminó `LocalAppData\Docker`; si vuelve a pasar tras desinstalar,
-  revisa `LinkType`/`Target` antes de reinstalar.
-- **Sin git**: no hay repositorio; el estado vive en las specs, `MEMORY.md` y este archivo.
+- **Express 5**: `req.query` es un getter; la query validada vive en `res.locals`.
+- **Open Library `jscmd=data` no trae descripción**: la sinopsis se pide a `/isbn/{isbn}.json`.
+- **Caché previa sin sinopsis**: las entradas antiguas de `isbnLookups` no tienen el campo; es
+  opcional y no fuerza invalidación.
+- **Git activo**: repo `cark666/bookvault`; commits y push los hace el mantenedor y el agente solo
+  usa comandos de lectura.

@@ -12,14 +12,15 @@ BookVault/
 │       │   ├── config/env.ts # entorno validado con Zod
 │       │   ├── docs/openapi.ts
 │       │   ├── modules/health/
-│       │   ├── modules/isbn/          # modelo, caché y service (en curso)
-│       │   ├── modules/isbn/providers/ # Open Library y Google Books (T4–T5)
+│       │   ├── modules/isbn/          # normalización, proveedores, caché y validación
+│       │   ├── modules/isbn/providers/ # Open Library y Google Books
+│       │   ├── modules/books/          # CRUD, búsqueda y validación del catálogo
 │       │   └── shared/       # db, errores, logger y validación Zod
 │       └── .env.example
 ├── packages/
 │   └── shared/               # contratos Zod y lógica pura compartida
-│       └── src/isbn/         # checksum, normalización, comparación y puntuación (T1–T2)
-├── specs/001-base/           # spec, plan y tareas
+│       └── src/              # isbn/, books/, constants/ y schemas/
+├── specs/                    # 001-base, 002-isbn y 003-books
 ├── docs/                     # esta documentación
 ├── docker-compose.yml        # Mongo 7 + volumen
 ├── pnpm-workspace.yaml

@@ -4,56 +4,50 @@ Memoria entre sesiones (~50 líneas): estado, decisiones y errores a evitar.
 
 ## Estado actual
 
-- v0.1: base técnica implementada (spec 001); sin funcionalidad de libros ni repositorio git.
-- Spec 002 (`002-isbn`) y plan aprobados; **T1–T8 hechas** (checksum, normalización, contratos,
-  comparación, puntuación, entorno, middleware, proveedores, caché `isbnLookups`, service de
-  validación con single-flight y endpoint `POST /api/isbn/validate`) con 134 tests en verde.
-  Siguiente: T9 (OpenAPI).
-- Alcance: CRUD de libros con búsqueda y validación por ISBN, un solo usuario; sin auth ni
-  estadísticas en la v1.
-- Gobernanza: `docs/constitution.md` (6 principios), proceso SDD en `AGENTS.md`, plantillas en
-  `docs/templates/` e índice en `specs/README.md`.
-- Comando `/feature` (`.opencode/commands/feature.md`): pide plan de una funcionalidad nueva
-  sin tocar archivos hasta que se apruebe.
+- v0.4: specs 001 (base), 002 (ISBN) y 003 (catálogo) **implementadas**; 238 tests (97 shared +
+  141 api). Repo `cark666/bookvault`. Sin frontend todavía.
+- API completa del catálogo: alta, listado, ficha, PATCH y borrado en `/api/books`, con OpenAPI.
+- Demo real contra Mongo 27018: verified, no_isbn, duplicado 409, checksum 400, búsqueda, filtro,
+  PATCH con recálculo, borrado 204/404 y reutilización del ISBN.
+- Deuda de seguridad: `pnpm audit` marca 6 avisos (1 alta, 2 críticas, 3 moderadas) en `zod` y
+  `vitest`/`@vitest/mocker`; el salto a zod 4 + zod-to-openapi 9 + vitest 5 sigue pendiente.
+- Gobernanza: constitución de 6 principios, proceso SDD en `AGENTS.md`, plantillas e índice en
+  `specs/README.md`; comando `/feature` en `.opencode/commands/feature.md`.
 
 ## Decisiones (y por qué)
 
-- MongoDB + Express + React + TypeScript: stack pedido; Mongo tolera fichas de libro irregulares.
-- Sin login ni `ownerId`: se pidió "lo más simple posible"; una única biblioteca.
-- ISBN contra Open Library (principal) y Google Books (respaldo): no existe base oficial gratuita.
-- Checksum local obligatorio; el resto es mejor esfuerzo y solo bloquea si el checksum falla.
-- Sin ISBN → `isSelfPublished` + `noIsbnReason` elegido por el usuario; no se deduce el motivo.
-- Las discrepancias se guardan con aviso: bloquear frustra con ediciones raras o antiguas.
-- pnpm workspaces y TypeScript estricto: pedido; un solo lockfile y sin `any`.
-- Swagger generado desde Zod: un único origen de verdad para contratos y documentación.
-- Caché `isbnLookups` con TTL de 30 días: evita límites de las APIs y llamadas repetidas.
-- Single-flight por `isbn13` con relectura de caché dentro del vuelo: si dos peticiones coinciden,
-  solo hay una consulta a proveedores y una escritura.
-- `not_found` responde `404` con el cuerpo del estado y sus candidatos; el resto de errores usan
-  el sobre `{ error }`. El rate limit del endpoint es 10/min, más estricto que el global.
+- MongoDB + Express + React + TypeScript; sin login ni `ownerId` (una única biblioteca).
+- ISBN contra Open Library (principal) y Google Books (respaldo); caché `isbnLookups` 30 días con
+  single-flight y checksum local obligatorio.
+- Spec 003: solo API; PATCH parcial (`null` vacía); orden por alta descendente; búsqueda por
+  título/autoría/ISBN; autoría vacía permitida; borrado permanente; rate limit global 100/min.
+- Unicidad de `isbn13` con índice único parcial `$type: 'string'`; al quitar el ISBN se usa
+  `$unset` y nunca se guarda `null`.
+- Búsqueda: `searchText` normalizado (sin acentos ni puntuación) y `$regex` escapado. Varias
+  palabras se exigen con `$and`, en cualquier orden y campo; no se usa `$text`.
+- Sinopsis: `registrySynopsis` opcional en el contrato ISBN, tomada de Google Books o de la
+  descripción de la edición de Open Library (best-effort) y guardada con el registro.
+- Listado con resúmenes (sin sinopsis ni registro) para no inflar la respuesta.
+- Recálculo local de `verified`/`mismatch` al cambiar título o autoría sin red; `checkedAt` se
+  conserva.
+- `req.query` es de solo lectura en Express 5: `validateQuery`/`validateParams` guardan en
+  `res.locals`.
+- OpenAPI se genera desde `packages/shared`; nunca se escriben esquemas a mano.
 - MCPs: Context7 (docs), Chrome DevTools (UI), MongoDB (datos e índices). Supabase descartado.
-- Diseño tipo ElevenLabs: monocromo light-only, Geist self-hosted, Lucide y portadas a color
-  como único color; home = biblioteca. Valores en `DESIGN.md`, halo solo en su cabecera.
-- Constitución de 6 principios: el proceso (no el código) es la fuente de verdad y ningún paso
-  avanza con tests en rojo.
-- SDD con puerta por fase: el requisito se escribe antes de codificar; evita alcance inventado.
-- Plantillas en `docs/templates/` y una carpeta por spec (`specs/NNN-nombre/`); la plantilla
-  suelta `specs/spec.md` se retiró.
-- Git aparcado hasta que haya código: sin repositorio por ahora; `AGENTS.md` aplica al iniciar.
-- Salud: caída o lentitud dan `503 degraded`; Mongo en Docker con volumen; paridad sin CI.
-- Mongo del proyecto en **27018**: el servicio Windows `MongoDB 9.0` ocupa 27017 y arranca solo.
+- Diseño tipo ElevenLabs: monocromo light-only, Geist self-hosted, Lucide y portadas a color.
+- SDD con puerta por fase; commits y push del mantenedor; el agente solo lee git.
+- Mongo del proyecto en **27018**; Docker Desktop debe estar arrancado.
 
 ## Aprendizajes y errores a evitar
 
-- Consultar Context7 antes de estrenar una API de librería: faltó `extendZodWithOpenApi`
-  con `zod-to-openapi` y costó un ciclo de tests en rojo.
-- Un junction colgante en `LocalAppData\Docker` puede romper el instalador de Docker Desktop
-  con exit 1 y un log vacío; revisar `LinkType`/`Target` antes de reinstalar.
+- Consultar Context7 antes de estrenar una API: `extendZodWithOpenApi` y `req.query` de Express 5.
+- `jscmd=data` de Open Library no trae descripción; hay que pedir la edición para la sinopsis.
+- Las entradas de caché anteriores a la 003 no tienen sinopsis: el campo es opcional y no invalida
+  la caché; aparecerá al caducar (30 días) o al consultar un ISBN nuevo.
+- Un junction colgante en `LocalAppData\Docker` rompe el instalador de Docker Desktop.
 
 ## Próximos pasos
 
-1. Seguir `specs/002-isbn/tasks.md`: T9 (OpenAPI), luego T10 (validación y cierre).
-2. Completar el módulo ISBN: OpenAPI y validación final (T9–T10).
-3. CRUD de `books` con validación y OpenAPI.
-4. Frontend: tokens, shell, listado, detalle y formulario con buscador por ISBN.
-5. Pulido, e2e con Playwright y despliegue en Hetzner (spec propia).
+1. Spec 004: frontend (tokens, shell, listado, detalle y formulario con buscador por ISBN).
+2. Mantenimiento: actualizar `zod`, `zod-to-openapi` y `vitest` para cerrar el audit.
+3. Pulido, e2e con Playwright y despliegue en Hetzner (spec propia).
