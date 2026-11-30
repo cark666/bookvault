@@ -184,6 +184,37 @@ describe('service de validación ISBN', () => {
     expect(cache.saved).toEqual([]);
   });
 
+  it('propaga la sinopsis del registro en verified y mismatch', async () => {
+    const recordWithSynopsis = {
+      ...exactRecord,
+      synopsis: 'Un monasterio y un crimen.',
+    };
+    const cache = new FakeCache({
+      isbn13,
+      source: 'open_library',
+      records: [recordWithSynopsis],
+      rawPayload: '{}',
+      fetchedAt: new Date('2026-11-29T12:00:00.000Z'),
+    });
+    const service = serviceWith(
+      cache,
+      failingProvider('open_library'),
+      failingProvider('google_books'),
+    );
+
+    expect(await service.validate(request)).toMatchObject({
+      status: 'verified',
+      registrySynopsis: 'Un monasterio y un crimen.',
+    });
+
+    expect(
+      await service.validate({ ...request, title: 'Un libro completamente distinto' }),
+    ).toMatchObject({
+      status: 'mismatch',
+      registrySynopsis: 'Un monasterio y un crimen.',
+    });
+  });
+
   it('recalcula mismatch con el título actual aunque la caché sea vigente', async () => {
     const cache = new FakeCache({
       isbn13,

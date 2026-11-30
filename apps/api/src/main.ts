@@ -1,5 +1,8 @@
 import { createApp } from './app.js';
 import { EnvError, parseEnv } from './config/env.js';
+import { ensureBookIndexes } from './modules/books/books.model.js';
+import { createBookRepository } from './modules/books/books.repository.js';
+import { createBooksService } from './modules/books/books.service.js';
 import { ensureIsbnLookupIndexes } from './modules/isbn/isbn.model.js';
 import { createIsbnCacheRepository } from './modules/isbn/isbn.repository.js';
 import { createIsbnValidationService } from './modules/isbn/isbn.service.js';
@@ -14,6 +17,7 @@ async function main(): Promise<void> {
 
   await connectDb(env.MONGODB_URI);
   await ensureIsbnLookupIndexes();
+  await ensureBookIndexes();
 
   const isbnService = createIsbnValidationService({
     cache: createIsbnCacheRepository(),
@@ -27,9 +31,15 @@ async function main(): Promise<void> {
     }),
   });
 
+  const booksService = createBooksService({
+    repository: createBookRepository(),
+    isbnService,
+  });
+
   const app = createApp({
     checkDb: createDbCheck(),
     isbnService,
+    booksService,
     docs: env.NODE_ENV !== 'production',
     corsOrigin: env.CORS_ORIGIN,
     trustProxy: env.NODE_ENV === 'production',

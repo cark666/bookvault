@@ -5,6 +5,8 @@ import helmet from 'helmet';
 import swaggerUi from 'swagger-ui-express';
 
 import { buildOpenApiDocument } from './docs/openapi.js';
+import { createBooksRouter } from './modules/books/books.routes.js';
+import type { BooksService } from './modules/books/books.service.js';
 import { createHealthRouter } from './modules/health/health.routes.js';
 import { createIsbnRouter } from './modules/isbn/isbn.routes.js';
 import type { IsbnValidationService } from './modules/isbn/isbn.service.js';
@@ -14,6 +16,7 @@ import { toErrorResponse } from './shared/errors.js';
 export interface AppDependencies {
   checkDb: DbCheck;
   isbnService?: IsbnValidationService;
+  booksService?: BooksService;
   docs?: boolean;
   corsOrigin?: string;
   rateLimitMax?: number;
@@ -24,6 +27,7 @@ export interface AppDependencies {
 export function createApp({
   checkDb,
   isbnService,
+  booksService,
   docs = false,
   corsOrigin = 'http://localhost:5173',
   rateLimitMax = 100,
@@ -71,6 +75,10 @@ export function createApp({
         ...(isbnRateLimitMax !== undefined ? { rateLimitMax: isbnRateLimitMax } : {}),
       }),
     );
+  }
+
+  if (booksService) {
+    app.use('/api/books', createBooksRouter({ service: booksService }));
   }
 
   if (docs) {

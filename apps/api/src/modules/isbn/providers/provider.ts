@@ -10,6 +10,7 @@ export interface ProviderRecord {
   publishedYear?: number;
   publisher?: string;
   coverUrl?: string;
+  synopsis?: string;
 }
 
 export interface ProviderResult {

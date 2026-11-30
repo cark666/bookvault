@@ -114,6 +114,38 @@ describe('proveedor Google Books', () => {
     expect(candidates[0]?.score).toBeGreaterThan(candidates[1]?.score ?? 0);
   });
 
+  it('mapea la descripción del volumen como sinopsis limpia', async () => {
+    const payload = {
+      items: [
+        {
+          volumeInfo: {
+            title: 'El nombre de la rosa',
+            authors: ['Umberto Eco'],
+            description: '<p>Un monasterio &amp; un crimen.</p>',
+          },
+        },
+      ],
+    };
+    const fetchImpl: FetchLike = async () =>
+      new Response(JSON.stringify(payload), { status: 200 });
+
+    const result = await providerWith(fetchImpl).lookup(isbn13);
+
+    expect(result.records[0]?.synopsis).toBe('Un monasterio & un crimen.');
+  });
+
+  it('omite una descripción que queda vacía al limpiarla', async () => {
+    const payload = {
+      items: [{ volumeInfo: { title: 'Libro', description: '<b></b>' } }],
+    };
+    const fetchImpl: FetchLike = async () =>
+      new Response(JSON.stringify(payload), { status: 200 });
+
+    const result = await providerWith(fetchImpl).lookup(isbn13);
+
+    expect(result.records[0]?.synopsis).toBeUndefined();
+  });
+
   it('devuelve una lista vacía si no hay resultados', async () => {
     const fetchImpl: FetchLike = async () => new Response('{}', { status: 200 });
 

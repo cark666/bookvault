@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { BOOK_MAX_SYNOPSIS_LENGTH } from '../constants/books.js';
 import {
   ISBN_MAX_AUTHOR_LENGTH,
   ISBN_MAX_AUTHORS,
@@ -10,12 +11,16 @@ import {
   NO_ISBN_REASONS,
 } from '../constants/isbn.js';
 
-const isbn13String = z.string().regex(/^\d{13}$/, 'debe ser un ISBN-13 de 13 dígitos');
+export const isbn13Schema = z
+  .string()
+  .regex(/^\d{13}$/, 'debe ser un ISBN-13 de 13 dígitos');
 
-const httpsUrl = z
+export const httpsUrlSchema = z
   .string()
   .url('debe ser una URL válida')
   .startsWith('https://', 'debe usar https');
+
+export const authorSchema = z.string().trim().min(1).max(ISBN_MAX_AUTHOR_LENGTH);
 
 export const isbnValidationStatusSchema = z.enum(ISBN_VALIDATION_STATUSES);
 
@@ -32,14 +37,12 @@ export const isbnDifferenceSchema = z
 export const isbnCandidateSchema = z
   .object({
     provider: z.enum(['open_library', 'google_books']),
-    isbn13: isbn13String.optional(),
+    isbn13: isbn13Schema.optional(),
     title: z.string().trim().min(1).max(ISBN_MAX_TITLE_LENGTH),
-    authors: z
-      .array(z.string().trim().min(1).max(ISBN_MAX_AUTHOR_LENGTH))
-      .max(ISBN_MAX_AUTHORS),
+    authors: z.array(authorSchema).max(ISBN_MAX_AUTHORS),
     publishedYear: z.number().int().min(1).max(3000).optional(),
     publisher: z.string().trim().min(1).max(200).optional(),
-    coverUrl: httpsUrl.optional(),
+    coverUrl: httpsUrlSchema.optional(),
     score: z.number().min(0).max(1),
   })
   .strict();
@@ -53,10 +56,7 @@ export const isbnValidateRequestSchema = z
       .optional()
       .transform((value) => (value === '' ? undefined : value)),
     title: z.string().trim().min(1).max(ISBN_MAX_TITLE_LENGTH),
-    authors: z
-      .array(z.string().trim().min(1).max(ISBN_MAX_AUTHOR_LENGTH))
-      .max(ISBN_MAX_AUTHORS)
-      .default([]),
+    authors: z.array(authorSchema).max(ISBN_MAX_AUTHORS).default([]),
     publishedYear: z.number().int().min(1).max(3000).optional(),
     publisher: z.string().trim().min(1).max(200).optional(),
     noIsbnReason: noIsbnReasonSchema.optional(),
@@ -84,11 +84,10 @@ function matchResponseSchema(status: 'verified' | 'mismatch') {
   return z
     .object({
       status: z.literal(status),
-      isbn13: isbn13String,
+      isbn13: isbn13Schema,
       registryTitle: z.string().trim().min(1).max(ISBN_MAX_TITLE_LENGTH),
-      registryAuthors: z
-        .array(z.string().trim().min(1).max(ISBN_MAX_AUTHOR_LENGTH))
-        .max(ISBN_MAX_AUTHORS),
+      registryAuthors: z.array(authorSchema).max(ISBN_MAX_AUTHORS),
+      registrySynopsis: z.string().trim().min(1).max(BOOK_MAX_SYNOPSIS_LENGTH).optional(),
       differences: z.array(isbnDifferenceSchema),
       candidates: z.array(isbnCandidateSchema).max(ISBN_MAX_CANDIDATES),
       checkedAt: z.string().datetime(),
@@ -99,7 +98,7 @@ function matchResponseSchema(status: 'verified' | 'mismatch') {
 const notFoundResponseSchema = z
   .object({
     status: z.literal('not_found'),
-    isbn13: isbn13String,
+    isbn13: isbn13Schema,
     candidates: z.array(isbnCandidateSchema).max(ISBN_MAX_CANDIDATES),
     checkedAt: z.string().datetime(),
   })

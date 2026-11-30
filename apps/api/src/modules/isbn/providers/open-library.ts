@@ -1,3 +1,4 @@
+import { normalizeSynopsisText } from '@bookvault/shared';
 import { z } from 'zod';
 
 import { fetchJson, type FetchLike } from './http.js';
@@ -29,6 +30,10 @@ const openLibraryItemSchema = z.object({
 });
 
 const openLibraryResponseSchema = z.record(z.string(), openLibraryItemSchema);
+
+const editionSchema = z.object({
+  description: z.union([z.string(), z.object({ value: z.string() })]).optional(),
+});
 
 export interface OpenLibraryOptions {
   timeoutMs: number;
@@ -101,6 +106,35 @@ export function createOpenLibraryProvider({
   userAgent,
   fetchImpl,
 }: OpenLibraryOptions): IsbnProvider {
+  /**
+   * La consulta `jscmd=data` no incluye descripción. Se pide a la edición de
+   * forma best-effort: si falla, tarda o no la tiene, el registro se devuelve
+   * igual y la validación no cambia.
+   */
+  async function editionSynopsis(isbn13: string): Promise<string | undefined> {
+    try {
+      const raw = await fetchJson(`https://openlibrary.org/isbn/${isbn13}.json`, {
+        provider: 'open_library',
+        timeoutMs,
+        headers: { 'User-Agent': userAgent },
+        ...(fetchImpl ? { fetchImpl } : {}),
+      });
+      const parsed = editionSchema.safeParse(raw);
+
+      if (!parsed.success) {
+        return undefined;
+      }
+
+      const description = parsed.data.description;
+
+      return normalizeSynopsisText(
+        typeof description === 'string' ? description : description?.value,
+      );
+    } catch {
+      return undefined;
+    }
+  }
+
   return {
     name: 'open_library',
     async lookup(isbn13: string): Promise<ProviderResult> {
@@ -124,6 +158,15 @@ export function createOpenLibraryProvider({
       const records = Object.entries(parsed.data)
         .map(([key, item]) => mapRecord(key, item, isbn13))
         .filter((record): record is ProviderRecord => record !== null);
+      const exact = records.find((record) => record.isbn13 === isbn13);
+
+      if (exact && !exact.synopsis) {
+        const synopsis = await editionSynopsis(isbn13);
+
+        if (synopsis) {
+          exact.synopsis = synopsis;
+        }
+      }
 
       return { provider: 'open_library', records, raw };
     },

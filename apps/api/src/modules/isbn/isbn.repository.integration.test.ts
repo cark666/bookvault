@@ -22,6 +22,7 @@ const records = [
     publishedYear: 1980,
     publisher: 'Bompiani',
     coverUrl: 'https://covers.openlibrary.org/b/id/1-L.jpg',
+    synopsis: 'Un monasterio y un crimen.',
   },
 ];
 

@@ -27,10 +27,10 @@ function providerWith(fetchImpl: FetchLike) {
 
 describe('proveedor Open Library', () => {
   it('consulta la URL fija con el User-Agent configurado', async () => {
-    let requestedUrl = '';
+    const requestedUrls: string[] = [];
     let requestedInit: RequestInit | undefined;
     const fetchImpl: FetchLike = async (url, init) => {
-      requestedUrl = url;
+      requestedUrls.push(url);
       requestedInit = init;
 
       return new Response(JSON.stringify(fixture), { status: 200 });
@@ -38,7 +38,7 @@ describe('proveedor Open Library', () => {
 
     await providerWith(fetchImpl).lookup(isbn13);
 
-    expect(requestedUrl).toBe(
+    expect(requestedUrls[0]).toBe(
       `https://openlibrary.org/api/books?bibkeys=ISBN:${isbn13}&format=json&jscmd=data`,
     );
     expect(requestedInit?.headers).toMatchObject({
@@ -72,6 +72,83 @@ describe('proveedor Open Library', () => {
     const result = await providerWith(fetchImpl).lookup(isbn13);
 
     expect(result.records).toEqual([]);
+  });
+
+  it('añade la descripción de la edición al registro exacto', async () => {
+    const editionUrl = `https://openlibrary.org/isbn/${isbn13}.json`;
+    const requestedUrls: string[] = [];
+    const fetchImpl: FetchLike = async (url) => {
+      requestedUrls.push(url);
+
+      if (url === editionUrl) {
+        return new Response(
+          JSON.stringify({ description: '<p>Un monasterio &amp; un crimen.</p>' }),
+          { status: 200 },
+        );
+      }
+
+      return new Response(JSON.stringify(fixture), { status: 200 });
+    };
+
+    const result = await providerWith(fetchImpl).lookup(isbn13);
+
+    expect(requestedUrls).toEqual([
+      `https://openlibrary.org/api/books?bibkeys=ISBN:${isbn13}&format=json&jscmd=data`,
+      editionUrl,
+    ]);
+    expect(result.records[0]?.synopsis).toBe('Un monasterio & un crimen.');
+  });
+
+  it('acepta la descripción como objeto con value', async () => {
+    const fetchImpl: FetchLike = async (url) => {
+      if (url.includes('/isbn/')) {
+        return new Response(
+          JSON.stringify({ description: { type: '/type/text', value: 'Una historia.' } }),
+          { status: 200 },
+        );
+      }
+
+      return new Response(JSON.stringify(fixture), { status: 200 });
+    };
+
+    const result = await providerWith(fetchImpl).lookup(isbn13);
+
+    expect(result.records[0]?.synopsis).toBe('Una historia.');
+  });
+
+  it('tolera que falle la petición de la descripción', async () => {
+    const fetchImpl: FetchLike = async (url) => {
+      if (url.includes('/isbn/')) {
+        return new Response('error', { status: 503 });
+      }
+
+      return new Response(JSON.stringify(fixture), { status: 200 });
+    };
+
+    const result = await providerWith(fetchImpl).lookup(isbn13);
+
+    expect(result.records[0]?.title).toBe('El nombre de la rosa');
+    expect(result.records[0]?.synopsis).toBeUndefined();
+  });
+
+  it('no pide la descripción si no hay registro exacto', async () => {
+    const otherEdition = {
+      [`ISBN:9780306406114`]: {
+        title: 'Otra edición',
+        authors: [{ name: 'Umberto Eco' }],
+        identifiers: { isbn_13: ['9780306406114'] },
+      },
+    };
+    let calls = 0;
+    const fetchImpl: FetchLike = async () => {
+      calls += 1;
+
+      return new Response(JSON.stringify(otherEdition), { status: 200 });
+    };
+
+    await providerWith(fetchImpl).lookup(isbn13);
+
+    expect(calls).toBe(1);
   });
 
   it('descarta una portada http', async () => {

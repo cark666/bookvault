@@ -67,6 +67,7 @@ export function createIsbnCacheRepository(
             : {}),
           ...(record.publisher ? { publisher: record.publisher } : {}),
           ...(record.coverUrl ? { coverUrl: record.coverUrl } : {}),
+          ...(record.synopsis ? { synopsis: record.synopsis } : {}),
         })),
         rawPayload: document.rawPayload,
         fetchedAt: document.fetchedAt,

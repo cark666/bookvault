@@ -154,6 +154,31 @@ describe('isbnValidateResponseSchema', () => {
     ).toBe(true);
   });
 
+  it('acepta registrySynopsis opcional y limita su longitud', () => {
+    const verified = {
+      status: 'verified',
+      ...base,
+      registryTitle: 'El nombre de la rosa',
+      registryAuthors: ['Umberto Eco'],
+      differences: [],
+      candidates: [],
+    };
+
+    expect(
+      isbnValidateResponseSchema.safeParse({
+        ...verified,
+        registrySynopsis: 'Un monasterio y un crimen.',
+      }).success,
+    ).toBe(true);
+
+    expect(
+      isbnValidateResponseSchema.safeParse({
+        ...verified,
+        registrySynopsis: 'x'.repeat(4001),
+      }).success,
+    ).toBe(false);
+  });
+
   it('acepta una respuesta no_isbn', () => {
     expect(
       isbnValidateResponseSchema.safeParse({

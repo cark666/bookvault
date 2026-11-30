@@ -122,6 +122,7 @@ function buildResponse(
     isbn13,
     registryTitle: exact.title,
     registryAuthors: [...exact.authors],
+    ...(exact.synopsis ? { registrySynopsis: exact.synopsis } : {}),
     differences: classification.differences,
     candidates,
     checkedAt: checkedAtIso,

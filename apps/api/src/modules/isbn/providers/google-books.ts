@@ -1,4 +1,4 @@
-import { ISBN_MAX_PROVIDER_RESULTS } from '@bookvault/shared';
+import { ISBN_MAX_PROVIDER_RESULTS, normalizeSynopsisText } from '@bookvault/shared';
 import { z } from 'zod';
 
 import { fetchJson, type FetchLike } from './http.js';
@@ -16,6 +16,7 @@ const volumeSchema = z.object({
       authors: z.array(z.string()).optional(),
       publishedDate: z.string().optional(),
       publisher: z.string().optional(),
+      description: z.string().optional(),
       imageLinks: z
         .object({
           smallThumbnail: z.string().optional(),
@@ -103,6 +104,7 @@ function mapRecord(volume: Volume, requestedIsbn13: string): ProviderRecord | nu
   const isbn13 = isbn13Of(info, requestedIsbn13);
   const year = publishedYear(info.publishedDate);
   const coverUrl = httpsCover(info.imageLinks);
+  const synopsis = normalizeSynopsisText(info.description);
 
   return {
     provider: 'google_books',
@@ -112,6 +114,7 @@ function mapRecord(volume: Volume, requestedIsbn13: string): ProviderRecord | nu
     ...(year !== undefined ? { publishedYear: year } : {}),
     ...(publisher ? { publisher } : {}),
     ...(coverUrl ? { coverUrl } : {}),
+    ...(synopsis ? { synopsis } : {}),
   };
 }
 

@@ -24,6 +24,7 @@ const providerRecordSchema = new Schema<ProviderRecord>(
     publishedYear: { type: Number },
     publisher: { type: String },
     coverUrl: { type: String },
+    synopsis: { type: String },
   },
   { _id: false },
 );
