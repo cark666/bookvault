@@ -1,0 +1,167 @@
+.page {
+  padding: var(--space-8) 0 var(--space-9);
+}
+
+.article {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-6);
+}
+
+.content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.title {
+  font-size: var(--text-h1);
+  line-height: var(--text-h1-leading);
+  letter-spacing: var(--tracking-h1);
+  font-weight: var(--weight-semibold);
+}
+
+.authors {
+  color: var(--text-muted);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  color: var(--text-muted);
+  font-size: var(--text-small);
+}
+
+.isbn {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.sectionTitle {
+  margin-bottom: var(--space-3);
+  font-size: var(--text-h2);
+  line-height: var(--text-h2-leading);
+  letter-spacing: var(--tracking-h2);
+  font-weight: var(--weight-semibold);
+}
+
+.prose {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: var(--measure);
+}
+
+.prose p {
+  white-space: pre-line;
+}
+
+.dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  margin: 0;
+  font-size: var(--text-small);
+}
+
+.dates div {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.dates dt {
+  color: var(--text-muted);
+}
+
+.dates dd {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+  padding-top: var(--space-5);
+  border-top: var(--border-width) solid var(--border);
+}
+
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: var(--state-max-width);
+  margin: var(--space-8) auto;
+  text-align: center;
+}
+
+.stateTitle {
+  font-size: var(--text-h1);
+  line-height: var(--text-h1-leading);
+  letter-spacing: var(--tracking-h1);
+  font-weight: var(--weight-semibold);
+}
+
+.stateText {
+  color: var(--text-muted);
+}
+
+.skeletonCover {
+  width: var(--cover-detail-width);
+  height: var(--cover-detail-height);
+  border-radius: var(--cover-radius);
+}
+
+.skeletonText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.skeletonTitle {
+  width: 50%;
+  height: var(--text-h1);
+}
+
+.skeletonLine {
+  width: 30%;
+  height: var(--text-small);
+}
+
+.skeletonLineShort {
+  width: 20%;
+  height: var(--text-small);
+}
+
+.skeletonBlock {
+  width: 100%;
+  height: var(--space-8);
+}
+
+@media (max-width: 767px) {
+  .page {
+    padding-top: var(--space-6);
+  }
+
+  .article {
+    flex-direction: column;
+  }
+
+  .skeletonCover {
+    width: var(--cover-detail-width-mobile);
+    height: var(--cover-detail-height-mobile);
+  }
+
+  .skeletonTitle {
+    width: 80%;
+  }
+}

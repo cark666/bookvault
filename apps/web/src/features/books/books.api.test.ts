@@ -1,0 +1,108 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { ApiError, INVALID_RESPONSE } from '../../lib/api-error';
+import { httpJson } from '../../lib/http';
+import { listBooks, deleteBook, getBook } from './books.api';
+
+vi.mock('../../lib/http', () => ({ httpJson: vi.fn() }));
+
+const mockedHttp = vi.mocked(httpJson);
+
+const validResponse = {
+  data: [],
+  meta: { page: 1, limit: 20, total: 0, totalPages: 0 },
+};
+
+afterEach(() => {
+  mockedHttp.mockReset();
+});
+
+describe('listBooks', () => {
+  it('serializa la paginación y el orden por defecto', async () => {
+    mockedHttp.mockResolvedValue(validResponse);
+
+    await listBooks({ page: 1, limit: 20, sort: 'created_desc' });
+
+    expect(mockedHttp).toHaveBeenCalledWith('/api/books?page=1&limit=20&sort=created_desc', {
+      signal: undefined,
+    });
+  });
+
+  it('añade búsqueda y estado cuando existen', async () => {
+    mockedHttp.mockResolvedValue(validResponse);
+
+    await listBooks({ page: 2, limit: 20, sort: 'title_asc', q: 'dune', status: 'verified' });
+
+    expect(mockedHttp).toHaveBeenCalledWith(
+      '/api/books?page=2&limit=20&sort=title_asc&q=dune&status=verified',
+      { signal: undefined },
+    );
+  });
+
+  it('devuelve la respuesta validada', async () => {
+    mockedHttp.mockResolvedValue(validResponse);
+
+    await expect(listBooks({ page: 1, limit: 20, sort: 'created_desc' })).resolves.toEqual(
+      validResponse,
+    );
+  });
+
+  it('trata una respuesta fuera de contrato como error genérico', async () => {
+    mockedHttp.mockResolvedValue({ data: 'no es una lista' });
+
+    await expect(listBooks({ page: 1, limit: 20, sort: 'created_desc' })).rejects.toMatchObject({
+      code: INVALID_RESPONSE,
+    });
+  });
+
+  it('propaga el error HTTP sin envolverlo', async () => {
+    mockedHttp.mockRejectedValue(new ApiError('too_many_requests', 429));
+
+    await expect(listBooks({ page: 1, limit: 20, sort: 'created_desc' })).rejects.toMatchObject({
+      code: 'too_many_requests',
+      status: 429,
+    });
+  });
+});
+
+describe('deleteBook', () => {
+  it('envía un DELETE y no espera cuerpo', async () => {
+    mockedHttp.mockResolvedValue(null);
+
+    await expect(deleteBook('507f1f77bcf86cd799439011')).resolves.toBeUndefined();
+    expect(mockedHttp).toHaveBeenCalledWith('/api/books/507f1f77bcf86cd799439011', {
+      method: 'DELETE',
+      signal: undefined,
+    });
+  });
+
+  it('propaga el error del contrato', async () => {
+    mockedHttp.mockRejectedValue(new ApiError('book_not_found', 404));
+
+    await expect(deleteBook('507f1f77bcf86cd799439011')).rejects.toMatchObject({
+      code: 'book_not_found',
+      status: 404,
+    });
+  });
+});
+
+describe('getBook', () => {
+  it('pide la ficha por id', async () => {
+    mockedHttp.mockRejectedValue(new ApiError('book_not_found', 404));
+
+    await expect(getBook('507f1f77bcf86cd799439011')).rejects.toMatchObject({
+      code: 'book_not_found',
+    });
+    expect(mockedHttp).toHaveBeenCalledWith('/api/books/507f1f77bcf86cd799439011', {
+      signal: undefined,
+    });
+  });
+
+  it('trata un sobre inválido como respuesta fuera de contrato', async () => {
+    mockedHttp.mockResolvedValue({ data: 'no es un libro' });
+
+    await expect(getBook('507f1f77bcf86cd799439011')).rejects.toMatchObject({
+      code: INVALID_RESPONSE,
+    });
+  });
+});

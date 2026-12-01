@@ -1,0 +1,84 @@
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--row-min-height);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--border-width) solid var(--border);
+  transition: background-color var(--duration-fast) var(--ease);
+}
+
+.row:hover {
+  background: var(--surface-hover);
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.title {
+  overflow: hidden;
+  font-weight: var(--weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.authors {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-small);
+  line-height: var(--text-small-leading);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.isbn {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-badge);
+  font-variant-numeric: tabular-nums;
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.iconButton {
+  width: var(--ghost-height);
+  padding: 0;
+}
+
+@media (max-width: 767px) {
+  .row {
+    gap: var(--space-3);
+    padding: var(--space-3);
+  }
+
+  .main {
+    gap: var(--space-3);
+  }
+}

@@ -1,0 +1,17 @@
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.question {
+  flex-basis: 100%;
+  color: var(--text-muted);
+  font-size: var(--text-small);
+}
+
+.error {
+  flex-basis: 100%;
+  font-size: var(--text-small);
+}

@@ -1,9 +1,10 @@
 # SPEC — contrato del proyecto
 
-**Estado:** v0.4 — catálogo de libros implementado; falta el frontend (spec 004)
+**Estado:** v0.5 — catálogo de libros implementado; frontend (spec 004) en implementación (T1 hecha)
 **Fuente de verdad detallada:** [`../specs/001-base/spec.md`](../specs/001-base/spec.md)
 **Módulo ISBN (implementado):** [`../specs/002-isbn/spec.md`](../specs/002-isbn/spec.md)
 **Catálogo de libros (implementado):** [`../specs/003-books/spec.md`](../specs/003-books/spec.md)
+**Interfaz (aprobada):** [`../specs/004-frontend/spec.md`](../specs/004-frontend/spec.md)
 
 BookVault gestiona una biblioteca personal de libros con validación por ISBN contra Open
 Library y Google Books. Un solo usuario, sin cuentas. El catálogo debe ser fiable: cada libro

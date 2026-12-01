@@ -1,0 +1,49 @@
+.page {
+  padding: var(--space-8) 0 var(--space-9);
+}
+
+.title {
+  margin-bottom: var(--space-6);
+  font-size: var(--text-h1);
+  line-height: var(--text-h1-leading);
+  letter-spacing: var(--tracking-h1);
+  font-weight: var(--weight-semibold);
+}
+
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: var(--state-max-width);
+  margin: var(--space-8) auto;
+  text-align: center;
+}
+
+.stateTitle {
+  font-size: var(--text-h1);
+  line-height: var(--text-h1-leading);
+  letter-spacing: var(--tracking-h1);
+  font-weight: var(--weight-semibold);
+}
+
+.stateText {
+  color: var(--text-muted);
+}
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 560px;
+}
+
+.skeletonTitle {
+  width: 40%;
+  height: var(--text-h1);
+}
+
+.skeletonField {
+  width: 100%;
+  height: var(--control-height);
+}

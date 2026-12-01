@@ -1,6 +1,6 @@
 # HANDOFF — relevo de sesión
 
-**Fecha:** 30/11/2026 · **Specs:** 001, 002 y 003 implementadas · **Tests:** 238 en verde
+**Fecha:** 30/11/2026 · **Specs:** 001, 002 y 003 implementadas; 004 aprobada · **Tests:** 238 en verde
 
 ## Si abres esto en frío
 
@@ -11,11 +11,14 @@ el módulo ISBN y el **catálogo CRUD** están implementados. Falta la interfaz 
    `docs/05_ERRORES_Y_SOLUCIONES.md`.
 2. `pnpm install` → `pnpm test` (238 tests) → `pnpm check` → `pnpm build`.
 3. `docker compose up -d` y comprueba `healthy` en `bookvault-mongo` (puerto 27018).
-4. El siguiente trabajo es la **spec 004**: frontend sobre el contrato de `/api/books`.
+4. La **spec 004** (frontend) está aprobada y su plan/tareas aprobados; T1 (scaffold, tooling,
+   tokens y estilos globales) está hecha. Continuar por T2.
 
 ## Qué funciona hoy
 
 - Monorepo pnpm con TypeScript estricto, ESLint y Prettier.
+- `@bookvault/web` (T1): Vite 7, React 19, Vitest, tokens de `DESIGN.md`, estilos globales, Geist
+  self-hosted y un test de humo. Shell y pantallas pendientes (T2–T10).
 - `@bookvault/shared`: contratos de salud, ISBN y libros; checksum, comparación, puntuación,
   búsqueda normalizada, paginación, limpieza de texto y recálculo de validación.
 - `@bookvault/api`: entorno validado, Mongo con timeout, logger redactado, `AppError`, `/health`,
@@ -37,9 +40,9 @@ el módulo ISBN y el **catálogo CRUD** están implementados. Falta la interfaz 
 | Prueba | Resultado |
 | --- | --- |
 | `pnpm install` | lockfile al día |
-| `pnpm test` | 238 tests en verde (97 shared + 141 api) |
+| `pnpm test` | 239 tests en verde (97 shared + 1 web + 141 api) |
 | `pnpm check` | typecheck + lint en verde |
-| `pnpm build` | shared y api compilan |
+| `pnpm build` | shared, api y web compilan |
 | `docker compose up -d` | `bookvault-mongo` en `healthy` (27018) |
 | Demo `POST /api/books` | verified 201, no_isbn 201, duplicado 409, checksum 400 |
 | Demo listado | paginación, búsqueda multi-palabra, filtro `no_isbn`, id inválido 400 |
@@ -47,12 +50,13 @@ el módulo ISBN y el **catálogo CRUD** están implementados. Falta la interfaz 
 | Demo DELETE | 204, segundo borrado 404 y ISBN reutilizable después |
 | MongoDB MCP | 2 libros, 4 entradas de caché y cero `rawPayload` en `books` |
 | Índices `books` | único parcial `isbn13`, `createdAt`, `validation.status` |
-| `pnpm audit` | ⚠️ 6 avisos (1 alta, 2 críticas, 3 moderadas) de `zod` y `vitest` |
+| `pnpm audit` | ⚠️ 9 vulnerabilidades por rutas (2 críticas, 1 alta, 6 moderadas) de `zod`, `tinypool` y `vitest`/`@vitest/mocker` |
+| Chrome DevTools (T1) | consola limpia, Geist cargada, 375/1280 sin scroll horizontal |
 
 ## Siguiente paso
 
-Abrir la **spec 004** con el frontend: tokens y shell, listado con estados de carga/vacío/error,
-ficha, formulario con buscador por ISBN y avisos de validación. Consumirá `/api/books` y
+Continuar la **spec 004** por **T2**: cliente HTTP, errores, formato, shell y rutas. Después,
+listado, ficha y formulario con comprobación de ISBN. Consumirá `/api/books` y
 `/api/isbn/validate`; ninguna llamada a proveedores desde el navegador. Antes de desplegar,
 resolver la deuda de `pnpm audit` en una spec de mantenimiento.
 

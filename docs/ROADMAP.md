@@ -8,7 +8,7 @@
 | F1 | Base ejecutable: monorepo, salud, contratos, seguridad | ✅ hecho (30/11/2026) | RF-01…RF-06 |
 | F2 | Módulo ISBN: checksum, normalización, proveedores y caché | ✅ implementada (30/11/2026), T1–T10 | RF-11, RF-12 |
 | F3 | CRUD de libros con validación y OpenAPI | ✅ implementada (30/11/2026) | RF-10 |
-| F4 | Frontend: tokens, shell, listado, detalle y formulario | ⬜ pendiente | RF-13 |
+| F4 | Frontend: tokens, shell, listado, detalle y formulario | 🟡 en implementación (T1 hecha) | RF-13 |
 | F5 | Despliegue en Hetzner, backups y e2e | ⬜ pendiente | — |
 
 ## F1 en detalle
@@ -54,3 +54,14 @@ mantenimiento.
 Decisiones: PATCH parcial, orden por alta descendente, búsqueda multi-palabra por
 título/autoría/ISBN, borrado permanente, rate limit global y sinopsis del registro editable.
 Spec: [`../specs/003-books/spec.md`](../specs/003-books/spec.md).
+
+## F4 en detalle
+
+| Paso | Estado |
+| --- | --- |
+| Clarificación de la spec `004-frontend` | ✅ 30/11/2026 |
+| Spec aprobada | ✅ tokens y shell, listado, ficha y formulario con comprobación de ISBN |
+| Plan y tareas | ✅ aprobados el 01/12/2026 |
+| Implementación y validación | 🟡 T1 hecha; T2–T10 pendientes |
+
+Spec: [`../specs/004-frontend/spec.md`](../specs/004-frontend/spec.md).

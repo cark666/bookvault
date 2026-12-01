@@ -1,0 +1,20 @@
+.input {
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.input:hover {
+  border-color: var(--border-strong);
+}
+
+.input:focus {
+  border-color: var(--border-strong);
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--border-strong);
+}

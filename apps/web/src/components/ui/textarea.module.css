@@ -1,0 +1,21 @@
+.textarea {
+  min-height: var(--space-10);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  resize: vertical;
+}
+
+.textarea:hover {
+  border-color: var(--border-strong);
+}
+
+.textarea:focus {
+  border-color: var(--border-strong);
+}
+
+.textarea[aria-invalid='true'] {
+  border-color: var(--border-strong);
+}
