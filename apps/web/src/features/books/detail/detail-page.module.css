@@ -2,6 +2,16 @@
   padding: var(--space-8) 0 var(--space-9);
 }
 
+.flash {
+  margin-bottom: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: var(--text-small);
+  line-height: var(--text-small-leading);
+}
+
 .article {
   display: flex;
   align-items: flex-start;

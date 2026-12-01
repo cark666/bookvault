@@ -81,6 +81,22 @@ describe('shell y rutas', () => {
     await waitFor(() => expect(heading).toHaveFocus());
   });
 
+  it('coloca el foco en el título de la ficha cuando termina la carga', async () => {
+    vi.mocked(getBook).mockResolvedValue(bookDetail);
+    renderAt(`/books/${bookDetail.id}`);
+
+    const heading = await screen.findByRole('heading', { name: bookDetail.title });
+    await waitFor(() => expect(heading).toHaveFocus());
+  });
+
+  it('enfoca el campo de título al abrir la edición', async () => {
+    vi.mocked(getBook).mockResolvedValue(bookDetail);
+    renderAt(`/books/${bookDetail.id}/edit`);
+
+    const title = await screen.findByLabelText('Título');
+    await waitFor(() => expect(title).toHaveFocus());
+  });
+
   it('navega del listado al alta y de vuelta con la marca', async () => {
     const user = userEvent.setup();
     renderAt('/');

@@ -18,18 +18,25 @@ export function DeleteBookAction({ book, onDeleted }: DeleteBookActionProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
   const confirmButtonRef = useRef<HTMLButtonElement>(null);
+  const restoreFocusRef = useRef(false);
   const mutation = useDeleteBook();
 
   useEffect(() => {
     if (confirming) {
       confirmButtonRef.current?.focus();
+      return;
+    }
+
+    if (restoreFocusRef.current) {
+      restoreFocusRef.current = false;
+      deleteButtonRef.current?.focus();
     }
   }, [confirming]);
 
   const cancel = () => {
+    restoreFocusRef.current = true;
     setConfirming(false);
     setErrorMessage(null);
-    deleteButtonRef.current?.focus();
   };
 
   const confirm = () => {

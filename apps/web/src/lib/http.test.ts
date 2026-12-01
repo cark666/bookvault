@@ -107,6 +107,21 @@ describe('httpJson', () => {
     });
   });
 
+  it('devuelve el cuerpo de un estado aceptado aunque no sea 2xx', async () => {
+    stubFetch(async () =>
+      jsonResponse(404, {
+        status: 'not_found',
+        isbn13: '9780306406157',
+        candidates: [],
+        checkedAt: '2026-12-01T10:00:00.000Z',
+      }),
+    );
+
+    await expect(
+      httpJson('/api/isbn/validate', { method: 'POST', body: {}, acceptStatuses: [404] }),
+    ).resolves.toMatchObject({ status: 'not_found' });
+  });
+
   it('rechaza una respuesta correcta que no es JSON', async () => {
     stubFetch(
       async () =>

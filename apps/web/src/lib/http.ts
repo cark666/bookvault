@@ -32,6 +32,12 @@ export interface HttpRequestOptions {
   body?: unknown;
   signal?: AbortSignal;
   timeoutMs?: number;
+  /**
+   * Estados que no son 2xx pero devuelven un cuerpo del contrato y se tratan
+   * como éxito. La validación de ISBN responde `404` cuando no encuentra el
+   * registro y ese cuerpo describe el resultado, no un fallo.
+   */
+  acceptStatuses?: readonly number[];
 }
 
 function decodeJson(text: string): unknown {
@@ -48,7 +54,13 @@ function decodeJson(text: string): unknown {
  */
 export async function httpJson(
   path: string,
-  { method = 'GET', body, signal, timeoutMs = HTTP_TIMEOUT_MS }: HttpRequestOptions = {},
+  {
+    method = 'GET',
+    body,
+    signal,
+    timeoutMs = HTTP_TIMEOUT_MS,
+    acceptStatuses = [],
+  }: HttpRequestOptions = {},
 ): Promise<unknown> {
   const controller = new AbortController();
   const url = `${apiBaseUrl()}${path.startsWith('/') ? path : `/${path}`}`;
@@ -77,7 +89,7 @@ export async function httpJson(
     const text = await response.text();
     const payload = text === '' ? undefined : decodeJson(text);
 
-    if (!response.ok) {
+    if (!response.ok && !acceptStatuses.includes(response.status)) {
       throw (
         parseErrorEnvelope(payload, response.status) ?? new ApiError('http_error', response.status)
       );

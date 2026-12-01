@@ -83,6 +83,16 @@ img {
   outline-offset: 2px;
 }
 
+/*
+ * El título de cada pantalla recibe el foco por script para que los lectores de
+ * pantalla anuncien el contexto. No es interactivo, así que no necesita anillo;
+ * los controles conservan el foco visible de arriba.
+ */
+h1[tabindex='-1']:focus,
+h1[tabindex='-1']:focus-visible {
+  outline: none;
+}
+
 ::selection {
   background: var(--surface-active);
   color: var(--text);

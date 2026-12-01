@@ -13,6 +13,7 @@ import { EmptyState } from '../../../components/ui/empty-state';
 import { ErrorState } from '../../../components/ui/error-state';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { messageForApiError } from '../../../lib/api-error';
+import { flashOf } from '../../../lib/flash';
 import { formatCount } from '../../../lib/format';
 import { useDocumentTitle } from '../../../lib/use-document-title';
 import { useBooks } from '../use-books';
@@ -29,17 +30,6 @@ import { Pagination } from './pagination';
 import styles from './list-page.module.css';
 
 const SKELETON_ROWS = 8;
-
-/** Mensaje breve que llega con la navegación, p. ej. tras borrar desde la ficha. */
-function flashOf(state: unknown): string | undefined {
-  if (typeof state !== 'object' || state === null || !('flash' in state)) {
-    return undefined;
-  }
-
-  const flash = (state as { flash?: unknown }).flash;
-
-  return typeof flash === 'string' ? flash : undefined;
-}
 
 function ListSkeleton() {
   return (
@@ -71,6 +61,7 @@ export function ListPage() {
   const [searchInput, setSearchInput] = useState(query.q ?? '');
   const [announcement, setAnnouncement] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const { data, error, isPending, isError, isFetching, refetch } = useBooks(query);
 
   const applyQuery = useCallback(
@@ -146,6 +137,7 @@ export function ListPage() {
 
   const handleDeleted = (book: BookSummary) => {
     setAnnouncement(`Libro eliminado: ${book.title}`);
+    titleRef.current?.focus();
 
     if (!data) {
       return;
@@ -173,7 +165,7 @@ export function ListPage() {
     >
       <header className={styles.header}>
         <div className={styles.halo} aria-hidden="true" />
-        <h1 id="library-title" className={styles.title}>
+        <h1 ref={titleRef} id="library-title" className={styles.title} tabIndex={-1}>
           Tu biblioteca
         </h1>
         <p className={styles.subtitle}>
@@ -182,6 +174,9 @@ export function ListPage() {
         <div className={styles.headerActions}>
           <Link to="/books/new" className={buttonClassName('primary')}>
             Añadir libro
+          </Link>
+          <Link to="/discover" className={buttonClassName('secondary')}>
+            Buscar en fuentes
           </Link>
           <Button variant="secondary" onClick={() => searchInputRef.current?.focus()}>
             Buscar en el catálogo

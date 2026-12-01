@@ -71,7 +71,7 @@
 
   /* Medidas de componentes */
   --control-height: 40px;
-  --ghost-height: 32px;
+  --ghost-height: 40px;
   --badge-height: 22px;
   --cover-radius: 4px;
   --cover-row-width: 40px;
@@ -96,5 +96,16 @@
     --text-display: 32px;
     --text-display-leading: 36px;
     --gutter: var(--gutter-mobile);
+  }
+}
+
+/*
+ * Las transiciones de los componentes consumen estos tokens, así que bajarlos
+ * a cero desactiva el movimiento sin recurrir a `!important`.
+ */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0.01ms;
+    --duration-base: 0.01ms;
   }
 }

@@ -18,6 +18,9 @@
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
   font-size: var(--text-body);
   font-weight: var(--weight-medium);
   color: var(--text);

@@ -8,6 +8,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  min-height: var(--control-height);
 }
 
 .switch {
@@ -17,6 +18,9 @@
 }
 
 .switchLabel {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
   font-weight: var(--weight-medium);
 }
 
@@ -40,6 +44,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-height: var(--control-height);
 }
 
 .reason input {

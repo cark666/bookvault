@@ -1,7 +1,12 @@
 import type { Book } from '@bookvault/shared';
 import { describe, expect, it } from 'vitest';
 
-import { emptyFormValues, formValuesFromBook, mapContractIssues } from './form-values';
+import {
+  emptyFormValues,
+  formValuesFromBook,
+  hasUnsavedChanges,
+  mapContractIssues,
+} from './form-values';
 
 const book: Book = {
   id: '507f1f77bcf86cd799439011',
@@ -69,6 +74,22 @@ describe('formValuesFromBook', () => {
       noIsbnReason: 'old',
     });
     expect(formValuesFromBook(noIsbnBook)).not.toHaveProperty('publishedYear');
+  });
+});
+
+describe('hasUnsavedChanges', () => {
+  it('no considera cambios cuando el formulario está limpio y el interruptor no cambia', () => {
+    expect(hasUnsavedChanges(false, false, false)).toBe(false);
+    expect(hasUnsavedChanges(false, true, true)).toBe(false);
+  });
+
+  it('detecta los campos sucios del formulario', () => {
+    expect(hasUnsavedChanges(true, false, false)).toBe(true);
+  });
+
+  it('incluye el interruptor de ISBN, que vive fuera de react-hook-form', () => {
+    expect(hasUnsavedChanges(false, true, false)).toBe(true);
+    expect(hasUnsavedChanges(false, false, true)).toBe(true);
   });
 });
 

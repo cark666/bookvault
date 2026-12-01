@@ -1,9 +1,14 @@
 import {
   bookListResponseSchema,
   bookResponseEnvelopeSchema,
+  isbnValidateResponseSchema,
   type Book,
+  type BookCreateRequest,
   type BookListQuery,
   type BookListResponse,
+  type BookUpdateRequest,
+  type IsbnValidateRequest,
+  type IsbnValidateResponse,
 } from '@bookvault/shared';
 import type { ZodType } from 'zod';
 
@@ -56,4 +61,40 @@ export async function getBook(id: string, { signal }: RequestOptions = {}): Prom
   const payload = await httpJson(`/api/books/${id}`, { signal });
 
   return parseResponse(bookResponseEnvelopeSchema, payload).data;
+}
+
+/** Alta de un libro. El servidor vuelve a validar el ISBN y responde con la ficha. */
+export async function createBook(
+  request: BookCreateRequest,
+  { signal }: RequestOptions = {},
+): Promise<Book> {
+  const payload = await httpJson('/api/books', { method: 'POST', body: request, signal });
+
+  return parseResponse(bookResponseEnvelopeSchema, payload).data;
+}
+
+/** Edición parcial: solo lo modificado; `null` vacía un opcional. */
+export async function updateBook(
+  id: string,
+  request: BookUpdateRequest,
+  { signal }: RequestOptions = {},
+): Promise<Book> {
+  const payload = await httpJson(`/api/books/${id}`, { method: 'PATCH', body: request, signal });
+
+  return parseResponse(bookResponseEnvelopeSchema, payload).data;
+}
+
+/** Comprobación explícita del ISBN; el navegador nunca llama a los proveedores. */
+export async function validateIsbn(
+  request: IsbnValidateRequest,
+  { signal }: RequestOptions = {},
+): Promise<IsbnValidateResponse> {
+  const payload = await httpJson('/api/isbn/validate', {
+    method: 'POST',
+    body: request,
+    signal,
+    acceptStatuses: [404],
+  });
+
+  return parseResponse(isbnValidateResponseSchema, payload);
 }

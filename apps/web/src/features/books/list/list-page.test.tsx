@@ -77,6 +77,16 @@ describe('ListPage: consulta y estados', () => {
     );
   });
 
+  it('enlaza a la búsqueda en fuentes desde la cabecera', async () => {
+    mockedListBooks.mockResolvedValue(listResponse());
+    renderList();
+
+    expect(await screen.findByRole('link', { name: 'Buscar en fuentes' })).toHaveAttribute(
+      'href',
+      '/discover',
+    );
+  });
+
   it('muestra esqueletos y anuncia la carga', () => {
     mockedListBooks.mockReturnValue(new Promise<BookListResponse>(() => {}));
     renderList();
@@ -340,6 +350,40 @@ describe('ListPage: borrado', () => {
 
     expect(mockedDeleteBook).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: `Eliminar ${book.title}` })).toBeVisible();
+  });
+
+  it('lleva el foco a la confirmación y lo devuelve al cancelar', async () => {
+    const user = userEvent.setup();
+    mockedListBooks.mockResolvedValue(
+      listResponse({ meta: { page: 1, limit: 20, total: 1, totalPages: 1 } }),
+    );
+    renderList();
+
+    await user.click(await screen.findByRole('button', { name: `Eliminar ${book.title}` }));
+
+    expect(screen.getByRole('button', { name: 'Confirmar eliminación' })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: `Eliminar ${book.title}` })).toHaveFocus(),
+    );
+  });
+
+  it('coloca el foco en el título al confirmar el borrado', async () => {
+    const user = userEvent.setup();
+    mockedListBooks
+      .mockResolvedValueOnce(
+        listResponse({ meta: { page: 1, limit: 20, total: 1, totalPages: 1 } }),
+      )
+      .mockResolvedValue(emptyResponse());
+    renderList();
+
+    await user.click(await screen.findByRole('button', { name: `Eliminar ${book.title}` }));
+    await user.click(screen.getByRole('button', { name: 'Confirmar eliminación' }));
+
+    const heading = screen.getByRole('heading', { name: 'Tu biblioteca' });
+    await waitFor(() => expect(heading).toHaveFocus());
   });
 
   it('borra, invalida el listado y anuncia el resultado', async () => {

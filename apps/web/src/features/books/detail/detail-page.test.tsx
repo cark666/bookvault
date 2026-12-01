@@ -268,4 +268,18 @@ describe('DetailPage: borrado', () => {
     expect(mockedDeleteBook).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Eliminar' })).toBeVisible();
   });
+
+  it('lleva el foco a la confirmación y lo devuelve al cancelar', async () => {
+    const user = userEvent.setup();
+    mockedGetBook.mockResolvedValue(baseBook);
+    renderDetail();
+
+    await user.click(await screen.findByRole('button', { name: 'Eliminar' }));
+
+    expect(screen.getByRole('button', { name: 'Confirmar eliminación' })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Eliminar' })).toHaveFocus());
+  });
 });

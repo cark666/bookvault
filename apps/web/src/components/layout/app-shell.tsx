@@ -15,19 +15,43 @@ export function AppShell() {
   const mainRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    const target =
-      mainRef.current?.querySelector<HTMLElement>('[data-route-focus]') ??
-      mainRef.current?.querySelector<HTMLElement>('h1');
+    const main = mainRef.current;
 
-    if (!target) {
+    if (!main) {
       return;
     }
 
-    if (!target.hasAttribute('tabindex') && target.tagName !== 'INPUT') {
-      target.setAttribute('tabindex', '-1');
+    let observer: MutationObserver | undefined;
+
+    const focusTarget = () => {
+      const target =
+        main.querySelector<HTMLElement>('[data-route-focus]') ??
+        main.querySelector<HTMLElement>('h1');
+
+      if (!target) {
+        return false;
+      }
+
+      if (!target.hasAttribute('tabindex') && target.tagName !== 'INPUT') {
+        target.setAttribute('tabindex', '-1');
+      }
+
+      target.focus({ preventScroll: true });
+      return true;
+    };
+
+    // La ficha y la edición pintan su título cuando termina la carga: se espera
+    // al primer título disponible en lugar de perder el foco en los esqueletos.
+    if (!focusTarget()) {
+      observer = new MutationObserver(() => {
+        if (focusTarget()) {
+          observer?.disconnect();
+        }
+      });
+      observer.observe(main, { childList: true, subtree: true });
     }
 
-    target.focus({ preventScroll: true });
+    return () => observer?.disconnect();
   }, [location.pathname]);
 
   return (

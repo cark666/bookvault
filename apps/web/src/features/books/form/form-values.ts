@@ -36,6 +36,33 @@ export function formValuesFromBook(book: Book): BookFormValues {
   };
 }
 
+/**
+ * Hay cambios sin guardar si react-hook-form está sucio o si el interruptor de
+ * ISBN cambió. El interruptor vive fuera del formulario y no marca `isDirty`.
+ */
+export function hasUnsavedChanges(
+  isDirty: boolean,
+  noIsbn: boolean,
+  initialNoIsbn: boolean,
+): boolean {
+  return isDirty || noIsbn !== initialNoIsbn;
+}
+
+/** Un texto vacío o solo con espacios no cuenta como dato escrito. */
+export function isBlank(value: string | undefined): boolean {
+  return (value ?? '').trim() === '';
+}
+
+/** Autorías listas para el contrato: recortadas y sin entradas vacías. */
+export function trimAuthors(authors: string[] | undefined): string[] {
+  return (authors ?? []).map((author) => author.trim()).filter((author) => author !== '');
+}
+
+/** El input de año puede contener texto en tiempo de ejecución; solo vale un entero. */
+export function yearValue(value: number | undefined): number | undefined {
+  return typeof value === 'number' && Number.isInteger(value) ? value : undefined;
+}
+
 export interface FormIssue {
   path: string;
   message: string;

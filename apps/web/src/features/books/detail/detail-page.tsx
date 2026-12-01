@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
 import { Button, buttonClassName } from '../../../components/ui/button';
 import { ConfirmInline } from '../../../components/ui/confirm-inline';
@@ -8,6 +8,7 @@ import { ErrorState } from '../../../components/ui/error-state';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { ApiError, messageForApiError } from '../../../lib/api-error';
 import { isValidBookId } from '../../../lib/book-id';
+import { flashOf } from '../../../lib/flash';
 import { formatAuthors, formatDate, formatIsbn } from '../../../lib/format';
 import { useDocumentTitle } from '../../../lib/use-document-title';
 import { useBook, useDeleteBook } from '../use-books';
@@ -52,9 +53,43 @@ export function DetailPage() {
   useDocumentTitle(book?.title ?? 'Ficha del libro');
 
   const navigate = useNavigate();
+  const location = useLocation();
   const [confirming, setConfirming] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
+  const deleteButtonRef = useRef<HTMLButtonElement>(null);
+  const restoreFocusRef = useRef(false);
   const mutation = useDeleteBook();
+
+  // Al cerrar la confirmación, el botón «Eliminar» vuelve a montarse: se le
+  // devuelve el foco para no dejarlo en el cuerpo.
+  useEffect(() => {
+    if (!confirming && restoreFocusRef.current) {
+      restoreFocusRef.current = false;
+      deleteButtonRef.current?.focus();
+    }
+  }, [confirming]);
+
+  const cancelDelete = () => {
+    restoreFocusRef.current = true;
+    setConfirming(false);
+    setDeleteError(null);
+  };
+
+  // Anuncia y consume el aviso que llega tras crear o guardar (una sola vez).
+  useEffect(() => {
+    const message = flashOf(location.state);
+
+    if (!message) {
+      return;
+    }
+
+    setFlash(message);
+    navigate(
+      { pathname: location.pathname, search: location.search },
+      { replace: true, state: null },
+    );
+  }, [location, navigate]);
 
   const leaveAfterDelete = (title: string) => {
     navigate('/', { state: { flash: `Libro eliminado: ${title}` } });
@@ -109,6 +144,11 @@ export function DetailPage() {
 
   return (
     <article className={styles.page}>
+      {flash ? (
+        <p className={styles.flash} role="status">
+          {flash}
+        </p>
+      ) : null}
       <div className={styles.article}>
         <Cover size="detail" title={book.title} coverUrl={book.coverUrl} />
         <div className={styles.content}>
@@ -156,6 +196,7 @@ export function DetailPage() {
             </Link>
             {!confirming ? (
               <Button
+                ref={deleteButtonRef}
                 variant="ghost"
                 onClick={() => {
                   setDeleteError(null);
@@ -174,10 +215,7 @@ export function DetailPage() {
               isPending={mutation.isPending}
               errorMessage={deleteError}
               onConfirm={confirmDelete}
-              onCancel={() => {
-                setConfirming(false);
-                setDeleteError(null);
-              }}
+              onCancel={cancelDelete}
             />
           ) : null}
         </div>
