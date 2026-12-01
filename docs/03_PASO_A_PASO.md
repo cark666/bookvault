@@ -421,7 +421,7 @@ app.use(express.json({ limit: '100kb' }));
 
 ---
 
-## Paso 8: MongoDB en Docker (T2, en curso)
+## Paso 8: MongoDB en Docker (hecho)
 
 **Qué problema resuelve:** una base reproducible que conserva datos entre reinicios.
 **Por qué así y no de otra forma:** contenedor con volumen nombrado, sin instalar Mongo en el
@@ -455,3 +455,216 @@ volumes:
 **Verificación (hecha):** `docker compose ps` muestra `healthy`; un documento insertado en una
 colección temporal sigue ahí tras `docker compose restart mongo` y luego se elimina.
 Nota: el contenedor publica en **27018** porque el servicio de Windows `MongoDB` usa 27017.
+
+---
+
+## Paso 9: la interfaz de la biblioteca (spec 004)
+
+**Qué problema resuelve:** la API ya permitía crear y consultar libros, pero solo desde `curl`.
+La spec 004 añade la aplicación web que usa una persona real: listado, ficha, alta, edición,
+borrado y comprobación de ISBN.
+
+**Por qué así y no de otra forma:** React 19 + Vite + React Router 7 + TanStack Query 5 y CSS
+Modules, con los esquemas de `@bookvault/shared` como única fuente de validación. Alternativa
+descartada: un framework con servidor propio (Next.js), que añade despliegue y estado que este
+proyecto de un solo usuario no necesita.
+
+**Resultado esperado:** la SPA arranca en `http://localhost:5173`, consume `VITE_API_URL` y nunca
+llama a Open Library ni a Google Books desde el navegador.
+
+### Estructura mínima
+
+```tsx
+// Archivo: apps/web/src/router.tsx
+export const routes = [
+  {
+    element: <AppShell />, // barra superior + <Outlet /> + foco de ruta
+    children: [
+      { path: '/', element: <ListPage /> },
+      { path: '/books/new', element: <FormPage mode="create" /> },
+      { path: '/books/:id', element: <DetailPage /> },
+      { path: '/books/:id/edit', element: <FormPage mode="edit" /> },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+];
+```
+
+```ts
+// Archivo: apps/web/src/lib/http.ts (idea)
+// Toda petición sale por aquí: base VITE_API_URL, timeout, abort y validación del sobre de error.
+const response = await fetch(`${API_URL}${path}`, { signal, headers });
+if (!response.ok) throw await toApiError(response); // nunca se pinta el mensaje crudo
+```
+
+`@bookvault/shared` se consume compilado: los scripts de web ejecutan
+`pnpm --filter @bookvault/shared build` antes de `dev`, `test`, `typecheck` y `build`.
+
+> 💡 **Nota para aprendices:** el listado guarda búsqueda, estado, orden y página en la URL. La URL
+> es la fuente de verdad: recargar o usar atrás/adelante restaura la misma pantalla.
+> ⚠️ **Errores comunes:** llamar a los proveedores desde el navegador, duplicar esquemas Zod o
+> confiar en la validación del cliente. La API siempre vuelve a validar.
+
+**Verificación:** `pnpm --filter @bookvault/web test`, `check` y `build` en verde; con la API y
+Mongo levantados, recorrer alta, ficha, edición y borrado sin errores de consola.
+
+**Fundamentos:** [estado de servidor y de formulario](./04_CONCEPTOS.md#estado-de-servidor-vs-estado-de-formulario).
+
+---
+
+## Paso 10: cambios sin guardar, foco y movimiento reducido (T9)
+
+**Qué problema resuelve:** perder un formulario a medio rellenar al pulsar «Cancelar», recargar o
+cerrar la pestaña; y dos fallos de accesibilidad: el anillo del `h1` aparecía al cargar y el foco
+se perdía al entrar en la ficha porque su título se pinta después de los esqueletos.
+
+**Por qué así y no de otra forma:** `useBlocker` es la API de React Router 7 para interceptar
+navegación interna en un router de datos; `beforeunload` cubre recarga y cierre, que el router no
+controla. Alternativa descartada: `window.confirm`, que rompe el minimalismo y no se puede probar
+con Testing Library.
+
+**Resultado esperado:** al salir con cambios aparece «Tienes cambios sin guardar» con «Salir sin
+guardar» y «Seguir editando»; guardar no dispara la guardia; la ficha enfoca su `h1` cuando termina
+de cargar; `prefers-reduced-motion` deja las transiciones en `0.01ms`.
+
+### Código
+
+```ts
+// Archivo: apps/web/src/features/books/form/form-values.ts
+// El interruptor noIsbn vive fuera de react-hook-form, así que isDirty no lo ve.
+export function hasUnsavedChanges(isDirty: boolean, noIsbn: boolean, initialNoIsbn: boolean) {
+  return isDirty || noIsbn !== initialNoIsbn;
+}
+```
+
+```ts
+// Archivo: apps/web/src/lib/use-unsaved-changes.ts
+import { useBlocker, useBeforeUnload } from 'react-router';
+
+export function useUnsavedChanges(shouldBlock: boolean | (() => boolean)) {
+  const blocker = useBlocker(shouldBlock); // navegación interna (atrás, enlaces, navigate)
+
+  useBeforeUnload((event) => {
+    const active = typeof shouldBlock === 'function' ? shouldBlock() : shouldBlock;
+    if (!active) return;
+    event.preventDefault();
+    event.returnValue = ''; // el navegador muestra su confirmación nativa
+  }, { capture: true });
+
+  return blocker;
+}
+```
+
+```tsx
+// Archivo: apps/web/src/features/books/form/book-form.tsx (resumen)
+const dirty = hasUnsavedChanges(isDirty, noIsbn, initialNoIsbn);
+const allowNavigationRef = useRef(false); // se abre solo durante la salida tras guardar
+const blocker = useUnsavedChanges(() => dirty && !allowNavigationRef.current);
+
+// Al guardar: reset() marca el formulario limpio y el ref evita que el blocker aún viejo
+// vea `dirty` durante el navigate síncrono.
+reset();
+allowNavigationRef.current = true;
+try { onSaved?.(outcome.book); } finally { allowNavigationRef.current = false; }
+```
+
+```tsx
+// Archivo: apps/web/src/components/layout/app-shell.tsx
+// Si la pantalla aún muestra esqueletos, no hay h1: se espera al primer título.
+if (!focusTarget()) {
+  observer = new MutationObserver(() => {
+    if (focusTarget()) observer?.disconnect();
+  });
+  observer.observe(main, { childList: true, subtree: true });
+}
+```
+
+```css
+/* Archivo: apps/web/src/styles/global.css */
+/* El título de ruta recibe foco por script; no es interactivo y no necesita anillo. */
+h1[tabindex='-1']:focus,
+h1[tabindex='-1']:focus-visible {
+  outline: none;
+}
+```
+
+```css
+/* Archivo: apps/web/src/styles/tokens.css */
+/* Los componentes usan var(--duration-*), así que bajar los tokens gana sin !important. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0.01ms;
+    --duration-base: 0.01ms;
+  }
+}
+```
+
+> 💡 **Nota para aprendices:** un `ref` cambia al instante; el estado de React cambia en el
+> siguiente render. Por eso el «permiso para salir» va en un ref y no en un `useState`.
+> ⚠️ **Errores comunes:** `useBlocker` con `MemoryRouter` lanza; en tests hay que usar
+> `createMemoryRouter`. Un `* { transition-duration: 0.01ms }` pierde contra las clases de los CSS
+> Modules.
+
+**Verificación:** los 20 tests de `form-page.test.tsx` incluyen guardia, salida y `beforeunload`;
+`router.test.tsx` comprueba el foco de ficha y edición; con Chrome DevTools se comprobó el anillo
+`none` en el `h1`, el foco tras cargar y `transition-duration: 1e-05s` con movimiento reducido.
+**Fundamentos:** [foco, orden de efectos y especificidad](./04_CONCEPTOS.md#foco-y-orden-de-efectos).
+
+---
+
+## Paso 11: mapear el JSON mal formado a 400 (spec 005)
+
+**Qué problema resuelve:** una petición con JSON roto devolvía `500`, culpando al servidor de un
+error del cliente.
+
+**Por qué así y no de otra forma:** `express.json()` lanza un `SyntaxError` con
+`type: 'entity.parse.failed'` y estado 400 antes de llegar a Zod. Se traduce en el handler global,
+que ya centraliza todos los errores. Alternativa descartada: un middleware por ruta, que repetiría
+la misma comprobación.
+
+**Resultado esperado:** `400 { error: { code: 'invalid_json', message } }`, sin el mensaje del
+parser.
+
+### Código
+
+```ts
+// Archivo: apps/api/src/shared/errors.ts
+function isJsonParseError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const candidate = error as { type?: unknown };
+  return candidate.type === 'entity.parse.failed' && httpStatusOf(error) === 400;
+}
+
+// Dentro de toErrorResponse, antes del 413:
+if (isJsonParseError(error)) {
+  return {
+    statusCode: 400,
+    body: {
+      error: {
+        code: 'invalid_json',
+        message: 'El cuerpo de la petición no es un JSON válido',
+      },
+    },
+  };
+}
+```
+
+```ts
+// Archivo: apps/api/src/docs/openapi.ts
+const invalidJsonExample = {
+  error: {
+    code: 'invalid_json',
+    message: 'El cuerpo de la petición no es un JSON válido',
+  },
+};
+// Se añade como `invalidJson` en los `400` de POST /api/books, PATCH /api/books/{id}
+// y POST /api/isbn/validate.
+```
+
+> 💡 **Nota para aprendices:** los middlewares también fallan; el handler global debe reconocer sus
+> errores esperados. El `type` del parser es un detalle de implementación, por eso se fija con un
+> test.
+
+**Verificación:** `pnpm --filter @bookvault/api test` (144 tests) y `curl` contra la API local
+devuelven 400 con `invalid_json`; `/openapi.json` incluye el ejemplo.
+**Fundamentos:** [errores esperados y fallback](./04_CONCEPTOS.md#errores-esperados-vs-fallback).

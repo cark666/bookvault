@@ -1,10 +1,11 @@
 # SPEC — contrato del proyecto
 
-**Estado:** v0.5 — catálogo de libros implementado; frontend (spec 004) en implementación (T1 hecha)
+**Estado:** v0.7 — specs 001–006 implementadas; siguiente, mantenimiento y despliegue
 **Fuente de verdad detallada:** [`../specs/001-base/spec.md`](../specs/001-base/spec.md)
 **Módulo ISBN (implementado):** [`../specs/002-isbn/spec.md`](../specs/002-isbn/spec.md)
 **Catálogo de libros (implementado):** [`../specs/003-books/spec.md`](../specs/003-books/spec.md)
-**Interfaz (aprobada):** [`../specs/004-frontend/spec.md`](../specs/004-frontend/spec.md)
+**Interfaz (implementada):** [`../specs/004-frontend/spec.md`](../specs/004-frontend/spec.md)
+**Descubrimiento (implementado):** [`../specs/006-discovery-search/spec.md`](../specs/006-discovery-search/spec.md)
 
 BookVault gestiona una biblioteca personal de libros con validación por ISBN contra Open
 Library y Google Books. Un solo usuario, sin cuentas. El catálogo debe ser fiable: cada libro
@@ -30,7 +31,10 @@ Autenticación, CRUD de libros, proveedores ISBN, interfaz de usuario y desplieg
 - **RF-10** Alta, consulta, edición y borrado de libros (spec 003, implementada).
 - **RF-11** Checksum ISBN obligatorio y normalización (implementado, spec 002).
 - **RF-12** Validación contra proveedores con caché de 30 días (implementado, spec 002).
-- **RF-13** Interfaz monocroma con estados de validación.
+- **RF-13** Interfaz monocroma con estados de validación, listado, ficha, formulario, guardia de
+  cambios sin guardar, accesibilidad y responsive (spec 004, implementada).
+- **RF-14** Búsqueda externa por título, autoría o ISBN y alta directa desde resultados (spec 006,
+  implementada).
 
 Cada uno tendrá su propia spec en `specs/NNN-*/`; este archivo solo resume el contrato.
 

@@ -2,6 +2,126 @@
 
 Lo más reciente arriba.
 
+## 2026-12-01 — spec 006: búsqueda externa y alta directa
+
+### Añadido
+- `GET /api/discovery/search` por título, autoría o ISBN, con mezcla de Open Library y Google Books,
+  deduplicación, `alreadyInLibrary`, `truncated` y `degraded`.
+- Búsqueda en los dos proveedores, lógica pura de mezcla/paginación en `@bookvault/shared` y consulta
+  `findExistingIsbns` en el repositorio de libros.
+- Pantalla `/discover`, entrada "Buscar en fuentes" en la cabecera del listado, filas con fuentes y
+  duplicado, alta directa con ISBN y alta sin ISBN con motivo.
+- OpenAPI, rate limit de 10/min, tests de shared/api/web e informe
+  `docs/informes/2026-12-01-spec-006-discovery.md`.
+
+### Corregido
+- `lookup` de ISBN devuelve `degraded` y el modo ISBN lo propaga.
+- Un resultado con una fuente caída ya no se cachea; antes podía fijar un `not_found` parcial 30 días.
+
+### Verificado
+- `pnpm -r --workspace-concurrency=1 test`: 571 tests (128 shared + 193 api + 250 web).
+- `pnpm check` y `pnpm build`: en verde.
+- Chrome sobre `bookvault-spec006`: búsqueda ISBN/autoría, mezcla, truncado, alta `verified`, ficha,
+  listado y duplicado; consola limpia y XHR solo a `localhost:4000`; 375/1280 sin scroll.
+- MongoDB: solo `books` e `isbnLookups`, índice `isbn13_1` y TTL `fetchedAt_1`. API restaurada a
+  `bookvault`; biblioteca original intacta.
+
+### Pendiente
+- Deuda de `pnpm audit` (9 vulnerabilidades del tooling) y spec de despliegue.
+- `bookvault-spec006` queda como base de prueba con 1 libro; eliminar solo con permiso.
+
+## 2026-12-01 — T10: verificación y cierre de la spec 004
+
+### Añadido
+- `HttpRequestOptions.acceptStatuses`: estados no 2xx que traen un cuerpo válido del contrato.
+- Tests de regresión: diferencias planas al crear un libro `mismatch` y `404` de `not_found` aceptado
+  por `validateIsbn`.
+- Informe `docs/informes/2026-12-01-t10-verificacion.md`.
+
+### Corregido
+- El alta devolvía los subdocumentos de Mongoose (`$__`, `__parentArray`, `$__parent`) dentro de
+  `validation.differences`; ahora `repository.create()` usa `toObject()`.
+- El `404` de `not_found` se trataba como error genérico en el cliente; `validateIsbn` lo acepta y lo
+  valida con el esquema compartido.
+
+### Verificado
+- `pnpm test`: 447 tests (97 shared + 145 api + 205 web).
+- `pnpm check` y `pnpm build`: en verde.
+- Chrome DevTools sobre `bookvault-spec004`: vacío, `verified`, `mismatch`, `not_found`, sin ISBN,
+  búsqueda, filtro, orden, paginación con retroceso de página, ficha, edición con cambio de ISBN,
+  quitar ISBN, borrado, `409`, `429` y `503`; consola limpia y solo red a `localhost:4000`.
+- Responsive 375 y 1280 sin scroll horizontal.
+- MongoDB MCP: `validation.status` guardado, índice único parcial `isbn13_1` y TTL `fetchedAt_1`
+  (`2592000` s).
+
+### Cerrado
+- Spec `004-frontend` pasa a `implementada`; las 10 tareas y la validación están marcadas.
+
+### Pendiente
+- Deuda de `pnpm audit` (9 vulnerabilidades del tooling) y spec de despliegue.
+
+## 2026-12-01 — spec 005: JSON mal formado devuelve 400
+
+### Añadido
+- `toErrorResponse` reconoce el error `entity.parse.failed` de `body-parser` y devuelve
+  `400 { error: { code: 'invalid_json', message } }`.
+- Test unitario del mapeo y test HTTP con `POST /api/books` y cuerpo roto.
+- OpenAPI: ejemplo `invalidJson` en los `400` de `POST /api/books`, `PATCH /api/books/{id}` y
+  `POST /api/isbn/validate`.
+
+### Decidido
+- `invalid_json` es un código propio, no `validation_error`, para distinguir sintaxis de contrato.
+- Solo se reconoce por `type: 'entity.parse.failed'` y estado 400; un 400 ajeno sigue siendo 500.
+- El mensaje visible es genérico y no incluye la posición ni el mensaje del parser.
+
+### Verificado
+- `pnpm --filter @bookvault/api test`: 144 tests en verde.
+- `pnpm check` y `pnpm build`: en verde.
+- `curl` contra la API local: `400 {"code":"invalid_json"}`; `/openapi.json` incluye los ejemplos.
+- Spec 005 marcada como **implementada**.
+
+### Pendiente
+- T10 de la spec 004 y deuda de `pnpm audit`.
+
+## 2026-12-01 — T9: cambios sin guardar, foco, 40 px y responsive
+
+### Añadido
+- `apps/web/src/lib/use-unsaved-changes.ts`: `useBlocker` para navegación interna y `beforeunload`
+  para recarga o cierre.
+- `hasUnsavedChanges(isDirty, noIsbn, initialNoIsbn)`: incluye el interruptor que vive fuera de RHF.
+- Confirmación en línea «Tienes cambios sin guardar · Salir sin guardar · Seguir editando», con foco
+  en la opción segura y Escape para quedarse.
+- Foco de ruta con `MutationObserver`: la ficha y la edición enfocan su título cuando termina la
+  carga; la edición prefiere el campo de título (`data-route-focus`).
+- Retorno de foco al botón «Eliminar» tras cancelar en ficha y listado; foco en el título del
+  listado tras confirmar un borrado.
+- Tests nuevos: guardia, `beforeunload`, foco de borrados, foco de ficha/edición y cambios sin
+  guardar (203 tests web).
+
+### Cambiado
+- `--ghost-height` pasa de 32 a 40 px y `DESIGN.md` se alinea con el objetivo táctil de 40 × 40.
+- Las filas del listado se apilan en móvil (texto, badge y acciones) sin scroll horizontal.
+- `BookForm` devuelve el libro guardado y `FormPage` navega después de `reset()`, con un ref que
+  permite la salida.
+- `prefers-reduced-motion` baja los tokens `--duration-*` a 0.01 ms.
+
+### Corregido
+- El anillo de foco del `h1` ya no aparece al cargar; los controles conservan su anillo.
+- El foco ya no se pierde al entrar en la ficha ni al cancelar un borrado.
+- Las transiciones sí se desactivan con movimiento reducido (antes perdían por especificidad).
+
+### Verificado
+- `pnpm test`: 441 tests en verde (97 shared + 141 api + 203 web).
+- `pnpm check` y `pnpm --filter @bookvault/web build`: en verde.
+- Chrome DevTools: consola limpia; red solo a `localhost:4000`; sin Open Library ni Google Books;
+  375/768/1280 sin scroll horizontal; `outline: none` en el `h1`; foco en la ficha; guardia real con
+  «Seguir editando» y «Salir sin guardar»; `transition-duration: 1e-05s` con movimiento reducido.
+- Informe `docs/informes/2026-12-01-t9-cambios-sin-guardar.md`.
+
+### Pendiente
+- T10: recorrido completo con Chrome DevTools y MongoDB MCP, cierre de la spec 004.
+- Deuda de `pnpm audit` y JSON malformado que devuelve 500 en la API.
+
 ## 2026-11-30 — spec 003 implementada: catálogo CRUD
 
 ### Añadido

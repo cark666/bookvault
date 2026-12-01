@@ -1,8 +1,8 @@
 # Spec 004 — Interfaz de la biblioteca
 
-Estado: aprobada
+Estado: implementada
 
-Aprobada el 30/11/2026 tras la clarificación con el mantenedor.
+Aprobada el 30/11/2026 tras la clarificación con el mantenedor e implementada el 01/12/2026.
 
 ## Contexto y objetivo
 

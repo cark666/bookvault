@@ -218,3 +218,250 @@ Antes de publicar un puerto en Docker, comprobar quién lo ocupa. `Acceso denega
 > Windows `MongoDB` 9.0** con arranque automático, no un proceso suelto. Por eso el proyecto pasó
 > a publicar el contenedor en **27018** (`MONGODB_URI=mongodb://localhost:27018/bookvault`) en vez
 > de desactivar el servicio del sistema.
+
+## Error #7: el anillo de foco del `h1` aparecía al cargar
+
+**Fecha:** 01/12/2026
+
+### 1. Contexto
+Al abrir cualquier pantalla, el shell enfoca el `h1` para que el lector de pantalla anuncie el
+contexto. En Chrome se veía un anillo de 2 px alrededor del título aunque nadie hubiera usado el
+teclado.
+
+### 2. Qué falló (lo que se ve)
+El título «Tu biblioteca» aparecía con un rectángulo de foco al cargar la página.
+
+### 3. Por qué se originó
+`:focus-visible` intenta adivinar si el foco vino del teclado. Cuando un script enfoca un elemento no
+interactivo, Chrome puede considerarlo visible y pinta el anillo. El `h1` no es interactivo: el
+anillo no aporta nada y distrae.
+
+### 4. Cómo se solucionó
+1. En `apps/web/src/styles/global.css`, añadir una excepción solo para títulos enfocados por script:
+
+```css
+h1[tabindex='-1']:focus,
+h1[tabindex='-1']:focus-visible {
+  outline: none; /* el título no es interactivo; los controles conservan su anillo */
+}
+```
+
+### 5. Cómo comprobar que funcionó
+Con Chrome DevTools, inspeccionar el `h1` tras cargar `/`: `getComputedStyle(h1).outlineStyle`
+devuelve `none` y `document.activeElement` sigue siendo el `h1`. Un botón enfocado con Tab sí
+muestra anillo.
+
+### 6. Qué aprendimos
+El foco visible es obligatorio para lo interactivo, no para los títulos que reciben foco
+programático. La excepción debe ser lo más estrecha posible.
+
+## Error #8: el foco se perdía al entrar en la ficha
+
+**Fecha:** 01/12/2026
+
+### 1. Contexto
+La ficha carga el libro con TanStack Query. Mientras llega la respuesta se muestran esqueletos; el
+`h1` real se pinta después.
+
+### 2. Qué falló (lo que se ve)
+Al abrir `/books/:id` con teclado, el foco se quedaba en el `body`; el lector de pantalla no
+anunciaba el título.
+
+### 3. Por qué se originó
+El efecto de `AppShell` se ejecuta una vez por cambio de ruta. En ese instante el esqueleto no tiene
+`h1`, así que `querySelector` devuelve `null` y el efecto termina. Cuando el `h1` aparece, ya no hay
+nadie que lo enfoque.
+
+### 4. Cómo se solucionó
+1. En `apps/web/src/components/layout/app-shell.tsx`, intentar enfocar y, si no hay objetivo,
+   observar el DOM hasta que aparezca:
+
+```tsx
+if (!focusTarget()) {
+  observer = new MutationObserver(() => {
+    if (focusTarget()) observer?.disconnect();
+  });
+  observer.observe(main, { childList: true, subtree: true });
+}
+```
+
+2. Para la edición, marcar el campo de título con `data-route-focus`; el shell lo prefiere al `h1`.
+
+### 5. Cómo comprobar que funcionó
+`router.test.tsx` resuelve la ficha y espera a que el `h1` tenga el foco. En el navegador, tras
+cargar la ficha, `document.activeElement.tagName === 'H1'`.
+
+### 6. Qué aprendimos
+Un efecto de ruta no puede asumir que el contenido asíncrono ya está montado. Observar el DOM es más
+robusto que temporizadores.
+
+## Error #9: `useBlocker` rompía los tests y bloqueaba la salida tras guardar
+
+**Fecha:** 01/12/2026
+
+### 1. Contexto
+T9 añade la guardia de cambios sin guardar con `useBlocker` de React Router 7. Los tests de
+`BookForm` montaban `MemoryRouter` y el guardado navegaba dentro de `onSubmit`.
+
+### 2. Qué falló (lo que se ve)
+Los tests lanzaban `useBlocker must be used within a data router`. En el flujo real, la guardia
+podía interceptar la navegación posterior a guardar y dejar a la persona atrapada.
+
+### 3. Por qué se originó
+`MemoryRouter` no es un router de datos: no tiene bloqueadores. Además, `reset()` actualiza estado
+de React de forma asíncrona, así que el blocker registrado aún veía `dirty` cuando se llamaba a
+`navigate` en el mismo instante.
+
+### 4. Cómo se solucionó
+1. En `apps/web/src/features/books/form/book-form.test.tsx`, montar con `createMemoryRouter` y
+   `RouterProvider`.
+2. En `book-form.tsx`, permitir la salida con un ref síncrono durante el `navigate`:
+
+```ts
+reset();
+allowNavigationRef.current = true;
+try { onSaved?.(outcome.book); } finally { allowNavigationRef.current = false; }
+```
+
+3. Devolver el libro guardado desde la página y navegar **después** de limpiar el formulario.
+
+### 5. Cómo comprobar que funcionó
+`pnpm --filter @bookvault/web test` pasa los 203 tests; en el navegador, guardar un alta navega a la
+ficha sin mostrar la confirmación de salida.
+
+### 6. Qué aprendimos
+El estado de React no es inmediato; para decisiones que ocurren en el mismo tick, un `ref` es la
+herramienta correcta.
+
+## Error #10: `prefers-reduced-motion` no desactivaba las transiciones
+
+**Fecha:** 01/12/2026
+
+### 1. Contexto
+`global.css` tenía un media query que ponía `transition-duration: 0.01ms` a todos los elementos.
+
+### 2. Qué falló (lo que se ve)
+Con Chrome DevTools emulando `prefers-reduced-motion: reduce`, un botón seguía mostrando
+`transition-duration: 0.15s`.
+
+### 3. Por qué se originó
+La regla universal `*` tiene especificidad cero. Las clases de los CSS Modules (`.button`) tienen
+más especificidad y ganaban la batalla, aunque el media query se cargara después. Los media queries
+no suman especificidad.
+
+### 4. Cómo se solucionó
+1. En `apps/web/src/styles/tokens.css`, redefinir los tokens de duración dentro del media query:
+
+```css
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0.01ms;
+    --duration-base: 0.01ms;
+  }
+}
+```
+
+2. Mantener la regla global como red de seguridad para animaciones y `scroll-behavior`.
+
+### 5. Cómo comprobar que funcionó
+Emular movimiento reducido y leer `getComputedStyle(button).transitionDuration`: devuelve
+`1e-05s, 1e-05s` (0.01 ms).
+
+### 6. Qué aprendimos
+Si el diseño usa tokens, el movimiento reducido también debe expresarse con tokens; así se evita
+`!important` y se respeta la arquitectura de estilos.
+
+## Error #11: el botón «Eliminar» no recuperaba el foco al cancelar en el listado
+
+**Fecha:** 01/12/2026
+
+### 1. Contexto
+La fila del listado sustituye el botón «Eliminar» por «Confirmar eliminación / Cancelar». Al
+cancelar, el botón original se vuelve a montar.
+
+### 2. Qué falló (lo que se ve)
+Tras pulsar «Cancelar», el foco se quedaba en el `body` en lugar de volver al botón «Eliminar».
+
+### 3. Por qué se originó
+El `ref` apuntaba al botón «Eliminar», pero ese botón estaba desmontado mientras se confirmaba. En
+el manejador de cancelar, `deleteButtonRef.current` era `null`; el foco se intentaba antes de que
+React volviera a montarlo.
+
+### 4. Cómo se solucionó
+1. En `delete-book-action.tsx`, guardar la intención y enfocar en un efecto cuando `confirming` pasa
+   a `false`:
+
+```tsx
+useEffect(() => {
+  if (confirming) { confirmButtonRef.current?.focus(); return; }
+  if (restoreFocusRef.current) {
+    restoreFocusRef.current = false;
+    deleteButtonRef.current?.focus(); // ya está montado
+  }
+}, [confirming]);
+```
+
+2. Aplicar el mismo patrón en la ficha (`detail-page.tsx`).
+
+### 5. Cómo comprobar que funcionó
+Los tests de listado y ficha esperan a que «Eliminar» tenga el foco tras cancelar; en el navegador,
+`document.activeElement.textContent` es «Eliminar».
+
+### 6. Qué aprendimos
+No se puede enfocar un elemento que está desmontado; hay que esperar al render que lo vuelve a
+crear.
+
+## Error #12: un JSON mal formado devolvía 500 en vez de 400
+
+**Fecha:** 01/12/2026
+
+### 1. Contexto
+Petición `POST /api/books` con `Content-Type: application/json` y un cuerpo incompleto:
+
+```json
+{ "title": 
+```
+
+### 2. Qué falló (lo que se ve)
+La API respondía `500 { "error": { "code": "internal_error" } }`, como si hubiera fallado el
+servidor.
+
+### 3. Por qué se originó
+`express.json()` parsea el cuerpo antes de llegar a los controladores. Al fallar lanza un
+`SyntaxError` con `status: 400` y `type: 'entity.parse.failed'`. El handler global solo reconocía
+`AppError` y el `413`, así que cualquier otro error caía al `500`. Zod nunca llegaba a ejecutarse.
+
+### 4. Cómo se solucionó
+1. En `apps/api/src/shared/errors.ts`, detectar el error del parser:
+
+```ts
+function isJsonParseError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const candidate = error as { type?: unknown };
+  return candidate.type === 'entity.parse.failed' && httpStatusOf(error) === 400;
+}
+```
+
+2. En `toErrorResponse`, devolver antes del `413`:
+
+```ts
+if (isJsonParseError(error)) {
+  return {
+    statusCode: 400,
+    body: { error: { code: 'invalid_json', message: 'El cuerpo de la petición no es un JSON válido' } },
+  };
+}
+```
+
+3. Añadir el ejemplo `invalidJson` a los `400` de OpenAPI de las rutas con cuerpo.
+4. Cubrirlo con un test unitario y un test HTTP en `security.test.ts`.
+
+### 5. Cómo comprobar que funcionó
+`curl.exe -s -w "%{http_code}" -X POST http://localhost:4000/api/books -H "Content-Type: application/json" --data-binary "{ \"title\": "`
+devuelve `400` y el código `invalid_json`. `GET /openapi.json` incluye el ejemplo. El test HTTP
+también comprueba que no aparece `position` ni `Unexpected`.
+
+### 6. Qué aprendimos
+Los middlewares que se ejecutan antes de las rutas también lanzan errores que deben mapearse. El
+handler global no puede asumir que todo lo desconocido es un 500; hay que distinguir los errores
+esperados del parser sin abrir la puerta a filtrar detalles.

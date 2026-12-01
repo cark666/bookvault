@@ -96,3 +96,71 @@ volvió a ocuparlo tras reiniciar y `docker compose up` no podía publicar el pu
 matar el proceso en cada arranque (no sobrevive a un reinicio).
 **Consecuencias:** conviene no copiar el 27017 de otros proyectos; los comandos y `.env.example`
 ya apuntan a 27018.
+
+## D-012 — La guardia de cambios vive en `BookForm`
+
+**Fecha:** 01/12/2026
+**Contexto:** la confirmación de salida necesita saber si hay cambios, incluido el interruptor
+`noIsbn`, que vive fuera de react-hook-form; la navegación final la decide `FormPage`.
+**Decisión:** `BookForm` usa `useUnsavedChanges` y muestra la confirmación; al guardar devuelve el
+libro, hace `reset()` y avisa a la página para navegar después. Un ref permite la salida.
+**Descartadas:** guardia en `FormPage` con un callback de suciedad (más cableado y estado
+duplicado); navegar antes de limpiar (el blocker aún ve el render anterior).
+**Consecuencias:** la escritura sigue en la página; el formulario es dueño de su estado de salida.
+
+## D-013 — Esperar al título con `MutationObserver`
+
+**Fecha:** 01/12/2026
+**Contexto:** ficha y edición pintan su `h1` después de la carga; el efecto del shell corría antes.
+**Decisión:** el shell intenta enfocar y, si no hay objetivo, observa el DOM hasta que aparece.
+**Descartadas:** `setTimeout` con reintentos (frágil y puede robar el foco); `h1` de esqueleto
+(anuncia «Cargando» como título).
+**Consecuencias:** el foco llega cuando el contenido real está listo y el observer se desconecta.
+
+## D-014 — Objetivos táctiles de 40 px y anillo solo en controles
+
+**Fecha:** 01/12/2026
+**Contexto:** `DESIGN.md` definía ghost de 32 px, pero el requisito de accesibilidad pide 40 × 40;
+el `h1` enfocado por script mostraba un anillo inútil.
+**Decisión:** subir `--ghost-height` a 40 px y actualizar `DESIGN.md`; suprimir el anillo solo en
+`h1[tabindex='-1']`.
+**Descartadas:** dejar 32 px con un pseudo-elemento invisible (más frágil y difícil de medir);
+`outline: none` global (rompe el foco visible de los controles).
+**Consecuencias:** cambia el alto visual del ghost; el resto de controles conserva el anillo.
+
+## D-015 — Movimiento reducido mediante tokens
+
+**Fecha:** 01/12/2026
+**Contexto:** la regla universal de `global.css` perdía contra las clases de los CSS Modules.
+**Decisión:** redefinir `--duration-fast` y `--duration-base` a 0.01 ms en el media query.
+**Descartadas:** `!important` (prohibido por AGENTS); repetir el media query en cada módulo (ruido
+y olvidos).
+**Consecuencias:** las transiciones se apagan sin tocar la especificidad; las animaciones siguen
+cubiertas por la regla global de seguridad.
+
+## D-016 — `invalid_json` como código de error propio
+
+**Fecha:** 01/12/2026
+**Contexto:** el parser de Express rechaza el JSON mal formado antes de Zod y el handler global lo
+convertía en `500 internal_error`.
+**Decisión:** detectar `type: 'entity.parse.failed'` con estado 400 y devolver `400 invalid_json`
+con un mensaje genérico; documentarlo en OpenAPI en las tres rutas con cuerpo.
+**Descartadas:** reutilizar `validation_error` (mezcla sintaxis con contrato); devolver el mensaje
+del parser (filtra posición y detalles internos); mapear cualquier 400 a `invalid_json` (demasiado
+amplio).
+**Consecuencias:** nuevo código de error estable; si `body-parser` cambia su `type`, el test lo
+detectará.
+
+## D-017 — Descubrimiento: mezclar fuentes y alta directa
+
+**Fecha:** 01/12/2026
+**Contexto:** el alta manual exige conocer el ISBN o escribir todos los datos; el mantenedor quiere
+buscar por título, autoría o ISBN y añadir resultados sin formulario intermedio.
+**Decisión:** spec 006 con `GET /api/discovery/search`; para título/autoría se consultan Open
+Library y Google Books y se mezclan por turnos; para ISBN se mantiene la caché `isbnLookups` y la
+cadena OL→GB. El alta usa `POST /api/books`; sin ISBN exige motivo. Sin caché de texto ni
+colecciones nuevas. `lookup` devuelve `degraded` y los resultados parciales no se cachean.
+**Descartadas:** una sola fuente (menos cobertura); endpoint de importación (duplica reglas);
+formulario precargado (más pasos); caché de búsquedas (infraestructura no necesaria).
+**Consecuencias:** dos llamadas externas por búsqueda de texto; el usuario ve el estado real que
+calcula el servidor. El modo ISBN puede devolver `degraded` si una fuente cae.

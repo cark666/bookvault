@@ -1,6 +1,6 @@
 # Tareas 004 — Interfaz de la biblioteca
 
-Spec: [spec.md](./spec.md) · Plan: [plan.md](./plan.md) · Estado: en curso
+Spec: [spec.md](./spec.md) · Plan: [plan.md](./plan.md) · Estado: implementada
 
 Reglas: una tarea cada vez, test primero en rojo, `pnpm test` y `pnpm check` en verde antes de
 marcarla, 20–30 min por tarea y ninguna tarea fuera de la spec. Si una tarea se alarga, se parte en
@@ -63,7 +63,7 @@ dos antes de seguir. No se empieza ninguna tarea hasta que el mantenedor apruebe
     ISBN y motivo son excluyentes; la portada solo acepta `https`; cambiar o quitar el ISBN muestra
     el aviso de descarte; tests de modelo, issues, diferencias y campos en verde.
 
-- [ ] **T7. Comprobación de ISBN, diferencias y candidatos.** RF-33…RF-38, RF-52, RF-59
+- [x] **T7. Comprobación de ISBN, diferencias y candidatos.** RF-33…RF-38, RF-52, RF-59
   - Hecho cuando: "Comprobar ISBN" exige título e ISBN y hace una sola petición por acción; el
     panel anuncia con `aria-live` los estados `verified`, `mismatch`, `not_found`, `invalid_isbn` y
     `providers_unavailable`; `verified` completa solo campos vacíos; `mismatch` ofrece "Usar datos
@@ -73,7 +73,7 @@ dos antes de seguir. No se empieza ninguna tarea hasta que el mantenedor apruebe
     errores `429`/`503`/red conservan el formulario y ofrecen reintentar; ningún test ni código del
     navegador llama a Open Library o Google Books.
 
-- [ ] **T8. Guardado, errores y caché.** RF-39…RF-44, RF-51, RF-59
+- [x] **T8. Guardado, errores y caché.** RF-39…RF-44, RF-51, RF-59
   - Hecho cuando: el alta hace `POST /api/books` y el edición un `PATCH` con solo diferencias; el
     botón se deshabilita mientras hay una escritura y no se permiten envíos duplicados; el éxito
     actualiza la ficha en caché, invalida el listado, resetea el formulario y navega a la ficha con
@@ -83,7 +83,7 @@ dos antes de seguir. No se empieza ninguna tarea hasta que el mantenedor apruebe
     no permite guardar hasta corregirlo; tests de alta, edición, duplicado, campos inválidos y
     proveedor caído en verde.
 
-- [ ] **T9. Cambios sin guardar, accesibilidad y responsive.** RF-6, RF-8, RF-25, RF-49, RF-52…RF-58
+- [x] **T9. Cambios sin guardar, accesibilidad y responsive.** RF-6, RF-8, RF-25, RF-49, RF-52…RF-58
   - Hecho cuando: `useBlocker` impide salir con cambios (incluido el interruptor sin ISBN) y
     muestra "Salir sin guardar / Seguir editando" en línea; `beforeunload` cubre recarga y cierre;
     guardar resetea antes de navegar;
@@ -93,7 +93,7 @@ dos antes de seguir. No se empieza ninguna tarea hasta que el mantenedor apruebe
     `prefers-reduced-motion` desactiva transiciones no esenciales; no hay hex, sombras, gradientes
     fuera del halo, estilos en línea ni `!important`; tests de guardia, foco y estados en verde.
 
-- [ ] **T10. Verificación y cierre.** Todos
+- [x] **T10. Verificación y cierre.** Todos
   - Hecho cuando: `pnpm test`, `pnpm check` y `pnpm build` en verde en todo el monorepo;
     `pnpm --filter @bookvault/web build` sin errores; con Mongo y API locales, Chrome DevTools
     recorre listado vacío, alta `verified`, alta `mismatch`, alta `not_found` con candidato, alta
@@ -102,12 +102,17 @@ dos antes de seguir. No se empieza ninguna tarea hasta que el mantenedor apruebe
     muestra peticiones a Open Library ni a Google Books; responsive a 375 y 1280 px; MongoDB MCP
     confirma el `validation.status` y el índice de `isbn13`; `pnpm audit` se anota con la deuda
     existente; `MEMORY.md` y `HANDOFF.md` actualizados; cambios sin commitear y sin tocar el índice.
+  - Resultado: verificado sobre `bookvault-spec004` (base desechable). La verificación encontró y
+    corrigió dos fallos: Mongoose colaba sus campos internos en `differences` del alta y el `404` de
+    `not_found` se trataba como error en el cliente. `not_found` sin candidatos (Open Library no
+    devolvió ediciones alternativas); la lista de candidatos queda cubierta por los tests de T7.
+    Informe: `docs/informes/2026-12-01-t10-verificacion.md`.
 
 ## Validación
 
-- [ ] `pnpm test` y `pnpm check` en verde en los paquetes afectados.
-- [ ] `pnpm --filter @bookvault/web build` sin errores.
-- [ ] OpenAPI sin cambios (esta spec no modifica el contrato).
-- [ ] Verificación con Chrome DevTools y MongoDB MCP.
-- [ ] Sin peticiones del navegador a proveedores de ISBN.
-- [ ] Spec y `MEMORY.md` actualizados; cambios sin commitear.
+- [x] `pnpm test` y `pnpm check` en verde en los paquetes afectados.
+- [x] `pnpm --filter @bookvault/web build` sin errores.
+- [x] OpenAPI sin cambios (esta spec no modifica el contrato).
+- [x] Verificación con Chrome DevTools y MongoDB MCP.
+- [x] Sin peticiones del navegador a proveedores de ISBN.
+- [x] Spec y `MEMORY.md` actualizados; cambios sin commitear.

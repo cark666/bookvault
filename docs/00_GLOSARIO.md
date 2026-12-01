@@ -257,3 +257,66 @@ interpreten como comodines.
 ### Función pura
 **Definición simple:** misma entrada, misma salida, sin efectos secundarios.
 **Ejemplo:** `resolveHealth(true)` siempre devuelve `{ status: 'ok', db: 'up' }`.
+
+## Interfaz y navegador
+
+### `useBlocker`
+
+**Definición simple:** un «guardia» que se pone delante de la salida de una pantalla y pregunta
+antes de dejar pasar.
+**Definición técnica:** hook de React Router 7 que intercepta navegaciones internas cuando una
+condición es verdadera y expone `state` (`blocked`), `proceed()` y `reset()`.
+**Analogía:** el torniquete de una biblioteca que solo se abre cuando devuelves el libro.
+**En este proyecto lo usamos para:** pedir confirmación al salir de un formulario con cambios.
+**Ejemplo:** `const blocker = useBlocker(() => dirty);`
+
+### `beforeunload`
+
+**Definición simple:** aviso del navegador cuando una página está a punto de cerrarse o recargarse.
+**Definición técnica:** evento de `window` cancelable; llamar a `preventDefault()` muestra la
+confirmación nativa.
+**Analogía:** el cinturón que te avisa antes de abrir la puerta del coche en marcha.
+**En este proyecto lo usamos para:** no perder el formulario al recargar o cerrar la pestaña.
+**Ejemplo:** `window.addEventListener('beforeunload', handler);`
+
+### `MutationObserver`
+
+**Definición simple:** un vigilante que avisa cuando la página cambia por dentro.
+**Definición técnica:** API del DOM que entrega mutaciones (`childList`, `subtree`, atributos) a un
+callback hasta que se desconecta.
+**Analogía:** una cámara que graba solo cuando alguien entra en la habitación.
+**En este proyecto lo usamos para:** enfocar el `h1` cuando termina de cargar la ficha.
+**Ejemplo:** `observer.observe(main, { childList: true, subtree: true });`
+
+### `:focus-visible`
+
+**Definición simple:** el estilo que solo aparece cuando el foco viene del teclado.
+**Definición técnica:** pseudo-clase que aplica el navegador según la modalidad de entrada.
+**Analogía:** la luz del pasillo que se enciende al caminar, no al mirar.
+**En este proyecto lo usamos para:** anillo de 2 px en controles sin ensuciar los títulos.
+**Ejemplo:** `:focus-visible { outline: 2px solid var(--focus-ring); }`
+
+### Objetivo táctil
+
+**Definición simple:** el trozo de pantalla que puedes pulsar con el dedo.
+**Definición técnica:** área interactiva mínima recomendada; aquí 40 × 40 px.
+**Analogía:** el tamaño mínimo de un interruptor para no fallar al pulsarlo.
+**En este proyecto lo usamos para:** botones primarios, secundarios, ghost e iconos.
+**Ejemplo:** `--ghost-height: 40px; width: var(--ghost-height);`
+
+### `prefers-reduced-motion`
+
+**Definición simple:** una preferencia del sistema para pedir menos movimiento.
+**Definición técnica:** media query de accesibilidad que responde a la configuración del sistema.
+**Analogía:** pedir que no te muevan la silla mientras lees.
+**En este proyecto lo usamos para:** dejar las transiciones en 0.01 ms sin `!important`.
+**Ejemplo:** `@media (prefers-reduced-motion: reduce) { ... }`
+
+### Especificidad CSS
+
+**Definición simple:** la puntuación que decide qué regla gana cuando dos pintan lo mismo.
+**Definición técnica:** peso de un selector (`*` < elemento < clase < id < inline), sin contar los
+media queries.
+**Analogía:** el desempate de un partido: gana quien tiene más puntos, no quien llegó antes.
+**En este proyecto lo usamos para:** explicar por qué `*` no desactiva las transiciones de una clase.
+**Ejemplo:** `.button` (0,1,0) gana a `*` (0,0,0).

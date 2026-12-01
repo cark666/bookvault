@@ -56,6 +56,7 @@ curl http://localhost:4000/health
 | --- | --- | --- |
 | `GET /health` | siempre | 200 sano / 503 degradado |
 | `POST /api/isbn/validate` | al enviar el formulario | validación ISBN: `verified`, `mismatch`, `not_found`, `no_isbn` o `invalid_isbn` |
+| `GET /api/discovery/search` | al pulsar Buscar en `/discover` | búsqueda externa por `q`, `by` (`title`, `author`, `isbn`), `page` y `limit`; mezcla OL+GB, `truncated`, `degraded`, `alreadyInLibrary` |
 | `POST /api/books` | alta | `201 { data }`; `400`, `409` o `503` si falla la validación |
 | `GET /api/books` | listado | `200 { data, meta }`; admite `page`, `limit`, `q`, `status` y `sort` |
 | `GET /api/books/:id` | ficha | `200 { data }` o `404 book_not_found` |
@@ -65,6 +66,10 @@ curl http://localhost:4000/health
 | `GET /docs/` | development y test | Swagger UI |
 
 En producción (`NODE_ENV=production`) `/docs` y `/openapi.json` devuelven 404.
+
+El script `dev` no carga `apps/api/.env`: exporta las variables o carga el archivo antes de arrancar.
+En Windows, si `pnpm test` falla por memoria de `mongodb-memory-server` al ejecutar paquetes en
+paralelo, usa `pnpm -r --workspace-concurrency=1 test`.
 
 ## Variables de entorno
 

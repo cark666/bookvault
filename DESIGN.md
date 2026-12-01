@@ -106,10 +106,25 @@ Escala (token · tamaño/interlineado · tracking · uso):
 
 - `padding-top: 96px` (móvil 64px), título `--text-display`, subtítulo de una línea en
   `--text-muted` con `68ch` máximo.
-- Debajo, dos acciones: primaria "Añadir libro" y secundaria "Buscar en el catálogo".
+- Debajo, tres acciones: primaria "Añadir libro", secundaria "Buscar en fuentes" y secundaria
+  "Buscar en el catálogo"; se envuelven en móvil sin scroll horizontal.
 - El halo se coloca detrás del bloque de título, centrado, con `360–480px` de ancho y
   `pointer-events: none`, sin afectar al contraste del texto.
 - El buscador y el contador del catálogo cierran la cabecera.
+
+### Búsqueda en fuentes
+
+- Ruta `/discover`, sin halo; el halo sigue siendo exclusivo del home.
+- Cabecera con título `--text-h1` y subtítulo de una línea a `68ch`.
+- Formulario en una fila (select de modo, campo y botón) que se apila en móvil. Label visible,
+  botón primario "Buscar" y envío solo con acción explícita.
+- Resultados como filas de `56–64px`: portada `40×60`, título, autoría, año y editorial, ISBN en
+  Geist Mono, fuente(s) en `--text-badge` y badge pill "Ya en tu biblioteca" con icono.
+- Alta directa: botón secundario "Añadir" o "Añadir sin ISBN"; campo de motivos inline con
+  `fieldset` y radios. El estado añadido muestra mensaje y enlace "Ver ficha".
+- Avisos de truncado y degradado en tarjetas `--surface` con borde de `1px`; estados de carga
+  con esqueletos planos, vacío, sin resultados y error con "Reintentar".
+- Contador y paginación anterior/siguiente con el mismo patrón del catálogo.
 
 ### Botones
 
@@ -117,7 +132,7 @@ Escala (token · tamaño/interlineado · tracking · uso):
 | --- | --- | --- | --- | --- | --- |
 | Primario | 40 | 0 16 | `--text` | ninguno | `--bg` |
 | Secundario | 40 | 0 16 | `--bg` | 1px `--border` | `--text` |
-| Ghost | 32 | 0 8 | transparente | ninguno | `--text-muted` |
+| Ghost | 40 | 0 8 | transparente | ninguno | `--text-muted` |
 
 - Radio `8px`, `--text-body` con peso `500`, `gap` de `8px` si lleva icono.
 - Hover: primario `#1A1A1C`, secundario y ghost `--surface-hover`. Sin escalado ni glow.
@@ -153,7 +168,7 @@ Escala (token · tamaño/interlineado · tracking · uso):
   abreviado. La portada no se filtra.
 - Título en `--text-body` `500` y una línea con `text-overflow: ellipsis`; autor en
   `--text-small` `--text-muted`.
-- Acciones de fila: ghost de `32px` con icono y `aria-label` ("Editar", "Eliminar").
+- Acciones de fila: ghost de `40px` con icono y `aria-label` ("Editar", "Eliminar").
 - Tarjeta suelta (detalle, Bento): fondo `--surface`, radio `14px`, borde `1px`, padding `24px`.
   Hover solo con `--border-strong`, sin desplazamiento.
 

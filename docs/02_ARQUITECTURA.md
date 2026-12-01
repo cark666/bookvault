@@ -15,19 +15,29 @@ BookVault/
 │       │   ├── modules/isbn/          # normalización, proveedores, caché y validación
 │       │   ├── modules/isbn/providers/ # Open Library y Google Books
 │       │   ├── modules/books/          # CRUD, búsqueda y validación del catálogo
+│       │   ├── modules/discovery/      # búsqueda externa, mezcla y alta desde resultados
 │       │   └── shared/       # db, errores, logger y validación Zod
 │       └── .env.example
+│   └── web/                  # SPA React 19 + Vite
+│       └── src/
+│           ├── components/   # shell y componentes de interfaz
+│           ├── features/books/  # listado, ficha, formulario y hooks
+│           ├── features/discovery/ # búsqueda en fuentes y alta directa
+│           ├── lib/          # http, errores, formato, claves y guardia de cambios
+│           └── styles/       # tokens.css y global.css
 ├── packages/
 │   └── shared/               # contratos Zod y lógica pura compartida
-│       └── src/              # isbn/, books/, constants/ y schemas/
-├── specs/                    # 001-base, 002-isbn y 003-books
+│       └── src/              # isbn/, books/, discovery/, constants/ y schemas/
+├── specs/                    # 001-base, 002-isbn, 003-books, 004-frontend, 005 y 006
 ├── docs/                     # esta documentación
 ├── docker-compose.yml        # Mongo 7 + volumen
 ├── pnpm-workspace.yaml
 └── tsconfig.base.json
 ```
 
-`apps/web` llegará con la spec de interfaz; no se crea vacío.
+`apps/web` consume `@bookvault/shared` compilado y solo habla con `VITE_API_URL`: ninguna petición
+XHR/fetch sale del navegador hacia Open Library o Google Books. Las portadas se cargan como imágenes
+`https` desde su CDN.
 
 ## Capas y dirección de dependencias
 
@@ -41,8 +51,9 @@ routes → controller → service → repository → model
 - **repository**: único que habla con la base de datos.
 - **model**: esquema de Mongo.
 
-En la base solo existen `routes`, `controller` y `service` de salud; el `repository` aparecerá
-con los libros.
+La API aplica esa dirección en `health`, `isbn` y `books`. En el frontend la dirección es
+`routes → página → hook/consulta → api → http`, con el estado de servidor únicamente en TanStack
+Query y el del formulario en react-hook-form.
 
 ## Flujo de un contrato
 
@@ -68,18 +79,24 @@ Cambiar un contrato implica tocar en ese orden. Saltarse el paso 1 duplica regla
 La especificación visual está en [`../DESIGN.md`](../DESIGN.md) y se resume así:
 minimalismo monocromo light-only, Geist Sans/Mono, Lucide, portadas a color como único color,
 home = biblioteca, barra superior de 64 px y halo radial solo detrás de la cabecera del home.
-Aún no hay UI, así que no hay desviaciones que registrar.
+
+La UI implementada respeta el contrato. Desviación registrada en T9: el botón ghost pasa de 32 a
+40 px de alto para cumplir el objetivo táctil mínimo de 40 × 40; se actualizó `DESIGN.md` y el
+token `--ghost-height`. El anillo de foco se suprime solo en el `h1` enfocado por script (no es
+interactivo); los controles conservan el anillo de 2 px.
 
 ## Estrategia de pruebas
 
 | Nivel | Herramienta | Qué cubre hoy |
 | --- | --- | --- |
-| Unitario | Vitest | esquemas, entorno, `resolveHealth`, `ping` con timeout |
-| Integración HTTP | Supertest | `/health` 200/503, CORS, límites, OpenAPI |
-| Integración de datos | mongodb-memory-server | conexión y `ping` (T7) |
-| E2E | Playwright | pendiente de la interfaz |
+| Unitario API/shared | Vitest | esquemas, checksum, comparación, entorno, errores, caché |
+| Integración HTTP | Supertest | `/health`, `/api/isbn`, `/api/books`, CORS, límites, OpenAPI |
+| Integración de datos | mongodb-memory-server | repositorios de libros e ISBN |
+| Componentes y páginas web | Vitest + Testing Library + jsdom | listado, ficha, formulario, guardia de salida, foco y estados |
+| Verificación visual | Chrome DevTools | consola, red, responsive 375/768/1280 y foco |
+| E2E | Playwright | pendiente para la spec de despliegue |
 
-Sin dependencias de test fuera del stack aprobado.
+Sin dependencias de test fuera del stack aprobado. En T9: 441 tests (97 shared + 141 api + 203 web).
 
 ## Seguridad de la base
 

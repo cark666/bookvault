@@ -3,12 +3,15 @@
 Portada de la documentación **PBL** (Project-Based Learning): aquí se explica cómo se está
 construyendo BookVault, por qué se toma cada decisión y cómo reproducirlo desde cero.
 
-## Estado (30/11/2026)
+## Estado (01/12/2026)
 
-- **Fase actual:** specs `002-isbn` y `003-books` **implementadas**; API del catálogo completa.
-- **Tests:** 238 en verde (97 de `@bookvault/shared`, 141 de `@bookvault/api`).
-- **Siguiente:** spec 004, el frontend sobre `/api/books`.
-- **Sin interfaz todavía:** no hay `apps/web`; la API ya permite crear y consultar libros.
+- **Fase actual:** specs `001`–`006` **implementadas** (base, ISBN, catálogo, frontend, JSON mal
+  formado y descubrimiento).
+- **Tests:** 571 en verde (128 de `@bookvault/shared`, 193 de `@bookvault/api`, 250 de
+  `@bookvault/web`).
+- **Interfaz:** listado, ficha, alta, edición, borrado, comprobación de ISBN, guardia de cambios y
+  búsqueda externa con alta directa.
+- **Siguiente:** mantenimiento de `zod`/`vitest`, despliegue y e2e con Playwright.
 - **Deuda de seguridad:** `pnpm audit` marca `zod` (alta) y `vitest`/`tinypool` (críticas de
   desarrollo); el salto mayor queda para una spec de mantenimiento.
 
@@ -37,6 +40,7 @@ construyendo BookVault, por qué se toma cada decisión y cómo reproducirlo des
 | `07_COMANDOS_Y_MANUAL.md` | Comandos y uso |
 | `08_DECISIONES.md` | Registro de decisiones (ADR) |
 | `09_CHANGELOG.md` | Diario de progreso |
+| `libro-codigo/` | Libro que explica todo el código de `apps/api` y `apps/web` |
 | `informes/` | Informes por tarea |
 
 ## Documentación de gobernanza (no PBL)
@@ -45,4 +49,7 @@ construyendo BookVault, por qué se toma cada decisión y cómo reproducirlo des
 - `templates/` — plantillas de spec, plan y tareas.
 - `../specs/001-base/` — spec, plan y tareas de la base ejecutable.
 - `../specs/003-books/` — spec, plan y tareas del catálogo (implementado).
+- `../specs/004-frontend/` — spec, plan y tareas de la interfaz (implementada).
+- `../specs/005-api-json-errors/` — mantenimiento del 400 para JSON mal formado (implementada).
+- `../specs/006-discovery-search/` — búsqueda externa y alta directa (implementada).
 - `../DESIGN.md` — especificación visual de la interfaz.

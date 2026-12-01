@@ -13,7 +13,8 @@ queda marcado como verificado, con discrepancia, no encontrado o sin ISBN.
   **Swagger/OpenAPI 3.1** generado desde Zod.
 - Frontend: React 19, Vite, React Router 7, TanStack Query 5, react-hook-form, CSS Modules.
 - Base de datos: MongoDB (Docker en local, Atlas en producción).
-- Fuentes externas: Open Library (principal, sin clave) y Google Books (respaldo).
+- Fuentes externas: Open Library (principal, sin clave) y Google Books (respaldo, clave opcional).
+  La búsqueda de descubrimiento por título o autoría consulta ambas y mezcla los resultados.
 - Tests: Vitest, Supertest, mongodb-memory-server, Testing Library, Playwright.
 - Herramientas MCP: **Context7** (documentación de librerías), **Chrome DevTools**
   (verificación en navegador) y **MongoDB** (datos e índices).
@@ -35,9 +36,11 @@ apps/api/src/
   modules/books/       # CRUD: routes, controller, service, repository, model, schemas
   modules/isbn/        # normalización, checksum, caché, proveedores y puntuación
     providers/         # interfaz común + open-library + google-books
+  modules/discovery/   # búsqueda externa, mezcla y alta desde resultados
   shared/              # conexión Mongo, middleware de errores, utilidades
 apps/web/src/
   features/books/      # páginas, componentes, hooks y books.api.ts
+  features/discovery/  # búsqueda en fuentes y alta directa
   lib/http.ts          # único punto de salida HTTP del frontend
   styles/tokens.css    # colores, espaciado y radios; los .module.css los consumen
 packages/shared/src/
@@ -115,6 +118,8 @@ pnpm audit
   de éxito y errores posibles (`400`, `404`, `409`, `429`, `503`).
 - Los endpoints de ISBN documentan `verified`, `mismatch`, `not_found`, `no_isbn` e
   `invalid_isbn`, y la diferencia entre `404` (no encontrado) y `503` (proveedor caído).
+- `GET /api/discovery/search` documenta `200` (también con lista vacía), `400` de query o ISBN,
+  `429` y `503` solo si ambas fuentes caen, además de `truncated`, `degraded` y `alreadyInLibrary`.
 - Incluir ejemplos reales sin datos personales. Un cambio de contrato sin actualizar OpenAPI
   es un cambio incompleto.
 
@@ -158,6 +163,12 @@ componente usa hex, tamaños ni espaciados fuera de los tokens.
 - Shell: barra superior de 64px con marca, navegación y botón primario "Añadir libro".
   La home es la biblioteca; no hay landing. La cabecera del home lleva título, subtítulo de
   una línea y el halo.
+- Home: tres acciones en la cabecera (Añadir libro, Buscar en fuentes, Buscar en el catálogo)
+  que se envuelven en móvil sin scroll horizontal.
+- Descubrimiento (`/discover`): formulario con modo (título, autoría, ISBN), campo y botón Buscar;
+  resultados con portada, ISBN, badges de fuente y "Ya en tu biblioteca"; alta directa con botón
+  Añadir o motivo inline si no hay ISBN. Sin halo; estados de carga, vacío, error, truncado y
+  degradado.
 - Espaciado: secciones 96–128px (48–64px en móvil); filas de catálogo 56–64px y tablas
   40–48px. El aire es del layout, no de los datos.
 - Bordes: 8px en botones e inputs, 14px en tarjetas, pill en badges. Sin sombras: la
@@ -172,6 +183,9 @@ componente usa hex, tamaños ni espaciados fuera de los tokens.
 - Formularios: label visible, error en texto junto al campo, botones con verbo ("Guardar
   libro"). Estados de carga (skeleton plano, sin shimmer), vacío (invita a actuar) y error
   (qué pasó y cómo reintentar) en toda pantalla.
+- Notas y lectura: `textarea` de notas con contador (4.000) y switch "Leído" en alta y edición; en
+  el listado, botón "Leído/Pendiente" con icono, texto y `aria-pressed`, y filtro
+  "Todos/Leídos/Pendientes"; en la ficha solo se muestran. Nunca solo color.
 - Responsive a 375px y 1280px sin scroll horizontal; en móvil el Bento se apila en una
   columna con el mismo orden de lectura.
 - Prohibido: sombras, degradados decorativos, glassmorphism, colores de acento, Tailwind,
@@ -195,11 +209,25 @@ componente usa hex, tamaños ni espaciados fuera de los tokens.
 - Al cambiar el ISBN, revalidar y limpiar `registryTitle`, `registryAuthors` y `differences`.
 - Umbrales y pesos de puntuación en `packages/shared/src/constants`; sin números mágicos
   duplicados entre frontend y backend.
-- Los proveedores se consultan **solo al enviar el formulario**, nunca por pulsación, y toda
-  consulta pasa por la caché `isbnLookups` (TTL 30 días sobre `fetchedAt`).
+- Los proveedores se consultan solo al enviar el formulario de ISBN o al pulsar Buscar/Añadir en
+  descubrimiento, nunca por pulsación. Las consultas por ISBN pasan por la caché `isbnLookups`; las
+  búsquedas por título o autoría no se cachean.
+- La búsqueda por título o autoría consulta Open Library y Google Books, mezcla por turnos y
+  deduplica por ISBN o por título+autoría. El modo ISBN mantiene la cadena Open Library → Google
+  Books y la caché de 30 días.
+- `degraded` indica que una fuente falló; un resultado con una fuente caída no se cachea. El alta
+  desde resultados usa `POST /api/books`, el servidor revalida y sin ISBN el motivo lo elige el
+  usuario. `alreadyInLibrary` solo se calcula por `isbn13`.
 - Google Books devuelve varias ediciones: mostrar hasta 5 candidatos puntuados y dejar elegir.
   No autocompletar con el primero sin confirmación.
 - En `books` solo se guardan campos normalizados; el JSON crudo del proveedor queda en la caché.
+- `notes` es texto libre opcional: 4.000 caracteres guardados (20.000 de entrada), texto plano con
+  párrafos, fuera de `searchText` y de la comparación ISBN. `notes: null` en PATCH la borra.
+- `isRead` es booleano, `false` por defecto, y no afecta a la validación ISBN. Va en el resumen del
+  listado; `notes` no. Al cambiar o quitar el ISBN se conservan ambos.
+- El botón rápido del listado usa un `PATCH` parcial `{ isRead }` con actualización optimista y
+  rollback. En `bookUpdateRequestSchema`, `isRead` no lleva `default(false)`; ausente = no cambiar.
+- El filtro `read=read|unread` se combina con búsqueda, estado y orden; sin índice nuevo.
 - `checkedAt` y `fetchedAt` son instantes UTC en ISO 8601 y no intervienen en cálculos de negocio.
 - No añadir `ownerId`, login, roles ni middleware de sesión.
 
@@ -218,9 +246,11 @@ componente usa hex, tamaños ni espaciados fuera de los tokens.
   - A01 control de acceso: no confiar en IDs del cliente ni exponer campos innecesarios;
   - A02 fallos criptográficos: sin secretos en código ni en logs;
   - A03 inyección: queries parametrizadas y Zod en la frontera;
-  - A04 diseño inseguro: paginación con máximo, límite de body y timeouts;
+  - A04 diseño inseguro: paginación con máximo, límite de body y timeouts; la búsqueda externa
+    acota texto, página y ventana por fuente;
   - A05 configuración: `helmet`, CORS restringido, Swagger desactivado en producción;
-  - A07 autenticación: rate limit en endpoints públicos, incluido `/api/isbn/:isbn`;
+  - A07 autenticación: rate limit en endpoints públicos, incluido `/api/isbn/:isbn` y
+    `/api/discovery/search` (10 por minuto);
   - A09 logs: nunca tokens, claves, cuerpos completos ni datos personales;
   - A10 SSRF: solo URLs fijas de proveedores; `coverUrl` solo con esquema `https`.
 - **Dependencias**: `pnpm audit` sin vulnerabilidades altas antes de entregar.
@@ -231,11 +261,13 @@ componente usa hex, tamaños ni espaciados fuera de los tokens.
 - **Context7**: consultar antes de usar una API de librería que no esté ya en el código
   (Express 5, Mongoose 8, TanStack Query, zod-to-openapi). No inventar firmas de memoria.
 - **Chrome DevTools**: obligatorio al terminar cada funcionalidad visible. Abrir la app en
-  `localhost` y comprobar consola sin errores, peticiones correctas (sin llamadas del navegador
-  a los proveedores de ISBN), responsive a 375 px y 1280 px, y estados de carga, vacío y error.
+  `localhost` y comprobar consola sin errores, peticiones correctas (sin llamadas XHR/fetch del
+  navegador a los proveedores; las portadas sí se cargan como imágenes `https` desde su CDN),
+  responsive a 375 px y 1280 px, y estados de carga, vacío y error. En descubrimiento, recorrer
+  los tres modos, mezcla, truncado, degradado, duplicado y alta directa.
 - **MongoDB**: usar contra la instancia local de Docker para inspeccionar documentos, verificar
   índices y depurar consultas: índice único parcial en `isbn13`, índice TTL de `isbnLookups` y
-  campos `validation`/`noIsbnReason` tras un CRUD.
+  campos `validation`/`noIsbnReason` tras un CRUD. La spec 006 no añade colecciones ni índices.
 - Si un MCP no está disponible, se indica en el resumen y se sustituye por tests y verificación
   manual; la tarea no se da por terminada por ello.
 
@@ -286,8 +318,9 @@ componente usa hex, tamaños ni espaciados fuera de los tokens.
 - ✅ Verificación obligatoria: `pnpm test` y `pnpm check` en los paquetes afectados, y
   `pnpm build` si se tocó el frontend; actualizar `MEMORY.md` al cerrar cada fase o tarea.
 - ⚠️ Pregunta antes: añadir dependencias (`pnpm add`), crear colecciones, campos o índices,
-  cambiar estados o umbrales de validación, añadir un proveedor externo, migrar datos,
-  introducir autenticación o un store global, crear ramas, cambiar de rama o usar `git stash`.
+  cambiar estados o umbrales de validación, añadir un proveedor externo, migrar datos, cachear
+  búsquedas por texto, importar por lotes, introducir autenticación o un store global, crear ramas,
+  cambiar de rama o usar `git stash`.
 - 🚫 Nunca: usar `npm` o `yarn` ni generar `package-lock.json`/`yarn.lock`; desactivar
   `strict` o silenciar errores de tipos; escribir el spec OpenAPI a mano; llamar a los
   proveedores desde el navegador; commitear `.env` o secretos; devolver stack traces o
@@ -314,16 +347,21 @@ pnpm check
 ```
 
 - **Si se tocó el frontend**: `pnpm --filter @bookvault/web build` (o `pnpm build`) sin errores.
+- En esta máquina Windows, si `pnpm test` falla al arrancar `mongodb-memory-server` por memoria al
+  ejecutar paquetes en paralelo, repetir con `pnpm -r --workspace-concurrency=1 test`; no es un
+  fallo de código.
 - Checksum: ISBN-10 válido (`0-306-40615-2`), su ISBN-13 (`978-0-306-40615-7`), un dígito
   cambiado y un ISBN con guiones, cubiertos con tests unitarios.
 - API con `docker compose up -d` y `pnpm --filter @bookvault/api dev`: `GET /health`, `/docs`
   y `/openapi.json` válido y completo.
 - Flujo con Chrome DevTools: alta con ISBN válido (`verified`), discrepancia (`mismatch`, se
   guarda), sin ISBN (`no_isbn`, se guarda), checksum erróneo (rechazado), edición de ISBN
-  (revalida y limpia datos anteriores) y borrado. Consola limpia, sin peticiones del navegador
-  a Open Library o Google Books.
+  (revalida y limpia datos anteriores) y borrado. Consola limpia, sin XHR/fetch del navegador a
+  Open Library o Google Books; las portadas se cargan como imágenes desde su CDN.
+- Descubrimiento: `/discover` con búsqueda por título, autoría e ISBN; mezcla de fuentes,
+  truncado/degradado, alta directa con ISBN, alta sin ISBN con motivo, duplicado y responsive.
 - MongoDB MCP tras el flujo: documento en `books` con el `validation.status` esperado, índice
-  único parcial en `isbn13` e índice TTL en `isbnLookups`.
+  único parcial en `isbn13` e índice TTL en `isbnLookups`; la spec 006 no añade colecciones.
 - Proveedor caído: timeout simulado y respuesta `503`, no `not_found`, también en la UI.
 - Seguridad: `pnpm audit` sin vulnerabilidades altas, `.env` fuera de git, errores sin stack
   traces y Swagger no accesible con `NODE_ENV=production`.
