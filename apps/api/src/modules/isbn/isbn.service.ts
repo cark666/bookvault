@@ -20,8 +20,14 @@ import {
 export type IsbnValidationResult =
   IsbnValidateResponse | { status: 'invalid_isbn' } | { status: 'providers_unavailable' };
 
+export type IsbnLookupResult =
+  | { status: 'found'; records: ProviderRecord[]; degraded: boolean }
+  | { status: 'not_found'; records: []; degraded: boolean }
+  | { status: 'providers_unavailable' };
+
 export interface IsbnValidationService {
   validate(request: IsbnValidateRequest): Promise<IsbnValidationResult>;
+  lookup(isbn13: string): Promise<IsbnLookupResult>;
 }
 
 export interface IsbnValidationOptions {
@@ -35,6 +41,7 @@ interface ProviderSnapshot {
   records: ProviderRecord[];
   raw: Partial<Record<ProviderName, unknown>>;
   sources: ProviderName[];
+  degraded: boolean;
 }
 
 /**
@@ -140,13 +147,14 @@ export function createIsbnValidationService({
   googleBooks,
   now = () => new Date(),
 }: IsbnValidationOptions): IsbnValidationService {
-  const inFlight = new Map<string, Promise<ProviderRecord[]>>();
+  const inFlight = new Map<string, Promise<ProviderSnapshot>>();
 
   async function consultProviders(isbn13: string): Promise<ProviderSnapshot> {
     const records: ProviderRecord[] = [];
     const raw: Partial<Record<ProviderName, unknown>> = {};
     const sources: ProviderName[] = [];
     let openLibraryExact = false;
+    let degraded = false;
 
     try {
       const result = await openLibrary.lookup(isbn13);
@@ -159,6 +167,8 @@ export function createIsbnValidationService({
       if (!(error instanceof ProviderError)) {
         throw error;
       }
+
+      degraded = true;
     }
 
     if (!openLibraryExact) {
@@ -172,6 +182,8 @@ export function createIsbnValidationService({
         if (!(error instanceof ProviderError)) {
           throw error;
         }
+
+        degraded = true;
       }
     }
 
@@ -179,7 +191,7 @@ export function createIsbnValidationService({
       throw new ProvidersUnavailableError();
     }
 
-    return { records, raw, sources };
+    return { records, raw, sources, degraded };
   }
 
   /**
@@ -188,7 +200,7 @@ export function createIsbnValidationService({
    * repite dentro del vuelo para no duplicar llamadas si otra petición acaba de
    * guardar el resultado.
    */
-  function loadRecords(isbn13: string): Promise<ProviderRecord[]> {
+  function loadRecords(isbn13: string): Promise<ProviderSnapshot> {
     const running = inFlight.get(isbn13);
 
     if (running) {
@@ -200,20 +212,29 @@ export function createIsbnValidationService({
         const cached = await cache.findFresh(isbn13, now());
 
         if (cached) {
-          return cached.records;
+          return {
+            records: cached.records,
+            raw: {},
+            sources: [],
+            degraded: false,
+          };
         }
 
         const snapshot = await consultProviders(isbn13);
 
-        await cache.save({
-          isbn13,
-          source: lookupSource(snapshot.sources),
-          records: snapshot.records,
-          rawPayload: JSON.stringify(snapshot.raw),
-          fetchedAt: now(),
-        });
+        // Un resultado con una fuente caída es parcial: no se cachea para no
+        // repetir un "no encontrado" que quizá solo dependa de esa caída.
+        if (!snapshot.degraded) {
+          await cache.save({
+            isbn13,
+            source: lookupSource(snapshot.sources),
+            records: snapshot.records,
+            rawPayload: JSON.stringify(snapshot.raw),
+            fetchedAt: now(),
+          });
+        }
 
-        return snapshot.records;
+        return snapshot;
       } finally {
         inFlight.delete(isbn13);
       }
@@ -256,10 +277,10 @@ export function createIsbnValidationService({
         return buildResponse(request, isbn13, cached.records, checkedAt);
       }
 
-      let records: ProviderRecord[];
+      let snapshot: ProviderSnapshot;
 
       try {
-        records = await loadRecords(isbn13);
+        snapshot = await loadRecords(isbn13);
       } catch (error) {
         if (error instanceof ProvidersUnavailableError) {
           return { status: 'providers_unavailable' };
@@ -268,7 +289,24 @@ export function createIsbnValidationService({
         throw error;
       }
 
-      return buildResponse(request, isbn13, records, now());
+      return buildResponse(request, isbn13, snapshot.records, now());
+    },
+
+    async lookup(isbn13: string): Promise<IsbnLookupResult> {
+      try {
+        const snapshot = await loadRecords(isbn13);
+        const { records, degraded } = snapshot;
+
+        return records.length > 0
+          ? { status: 'found', records, degraded }
+          : { status: 'not_found', records: [], degraded };
+      } catch (error) {
+        if (error instanceof ProvidersUnavailableError) {
+          return { status: 'providers_unavailable' };
+        }
+
+        throw error;
+      }
     },
   };
 }

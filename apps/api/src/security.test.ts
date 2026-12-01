@@ -41,6 +41,24 @@ describe('seguridad y límites', () => {
     });
   });
 
+  it('responde 400 invalid_json cuando el cuerpo no es JSON válido', async () => {
+    const app = createApp({ checkDb });
+
+    const response = await request(app)
+      .post('/api/books')
+      .set('Content-Type', 'application/json')
+      .send('{ "title": ');
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({
+      error: {
+        code: 'invalid_json',
+        message: 'El cuerpo de la petición no es un JSON válido',
+      },
+    });
+    expect(JSON.stringify(response.body)).not.toMatch(/position|unexpected|body-parser/i);
+  });
+
   it('responde 429 al superar el cupo', async () => {
     const app = createApp({ checkDb, rateLimitMax: 2 });
 

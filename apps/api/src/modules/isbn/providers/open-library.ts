@@ -1,12 +1,24 @@
-import { normalizeSynopsisText } from '@bookvault/shared';
+import {
+  BOOK_MAX_PUBLISHER_LENGTH,
+  ISBN_MAX_AUTHOR_LENGTH,
+  ISBN_MAX_AUTHORS,
+  ISBN_MAX_TITLE_LENGTH,
+  normalizeIsbn,
+  normalizeSynopsisText,
+  sanitizePlainText,
+  truncateText,
+} from '@bookvault/shared';
 import { z } from 'zod';
 
 import { fetchJson, type FetchLike } from './http.js';
 import {
   ProviderError,
+  type CatalogSearchProvider,
   type IsbnProvider,
   type ProviderRecord,
   type ProviderResult,
+  type ProviderSearchQuery,
+  type ProviderSearchResult,
 } from './provider.js';
 
 const openLibraryItemSchema = z.object({
@@ -35,6 +47,23 @@ const editionSchema = z.object({
   description: z.union([z.string(), z.object({ value: z.string() })]).optional(),
 });
 
+const searchDocSchema = z.object({
+  title: z.string().optional(),
+  author_name: z.union([z.string(), z.array(z.string())]).optional(),
+  first_publish_year: z.number().int().optional(),
+  publisher: z.union([z.string(), z.array(z.string())]).optional(),
+  isbn: z.union([z.string(), z.array(z.string())]).optional(),
+  cover_i: z.number().int().optional(),
+});
+
+const searchResponseSchema = z.object({
+  num_found: z.number().int().optional(),
+  numFound: z.number().int().optional(),
+  docs: z.array(searchDocSchema).optional(),
+});
+
+const SEARCH_FIELDS = 'title,author_name,first_publish_year,publisher,isbn,cover_i';
+
 export interface OpenLibraryOptions {
   timeoutMs: number;
   userAgent: string;
@@ -42,6 +71,8 @@ export interface OpenLibraryOptions {
 }
 
 type OpenLibraryItem = z.infer<typeof openLibraryItemSchema>;
+
+type SearchDoc = z.infer<typeof searchDocSchema>;
 
 function firstNonEmpty(values: Array<string | undefined>): string | undefined {
   return values.map((value) => value?.trim()).find((value): value is string => Boolean(value));
@@ -63,6 +94,72 @@ function httpsCover(cover: OpenLibraryItem['cover']): string | undefined {
   const value = firstNonEmpty([cover?.large, cover?.medium, cover?.small]);
 
   return value?.startsWith('https://') ? value : undefined;
+}
+
+function asArray(value: string | string[] | undefined): string[] {
+  if (value === undefined) {
+    return [];
+  }
+
+  return Array.isArray(value) ? value : [value];
+}
+
+function cleanSearchText(value: string | undefined, max: number): string | undefined {
+  if (!value) {
+    return undefined;
+  }
+
+  const cleaned = truncateText(sanitizePlainText(value), max);
+
+  return cleaned === '' ? undefined : cleaned;
+}
+
+function searchIsbn13(value: string | string[] | undefined): string | undefined {
+  for (const candidate of asArray(value)) {
+    const normalized = normalizeIsbn(candidate);
+
+    if (normalized) {
+      return normalized.isbn13;
+    }
+  }
+
+  return undefined;
+}
+
+function searchCover(coverId: number | undefined): string | undefined {
+  return coverId !== undefined
+    ? `https://covers.openlibrary.org/b/id/${coverId}-M.jpg`
+    : undefined;
+}
+
+function mapSearchRecord(item: SearchDoc): ProviderRecord | null {
+  const title = cleanSearchText(item.title, ISBN_MAX_TITLE_LENGTH);
+
+  if (!title) {
+    return null;
+  }
+
+  const authors = asArray(item.author_name)
+    .map((author) => cleanSearchText(author, ISBN_MAX_AUTHOR_LENGTH))
+    .filter((author): author is string => author !== undefined)
+    .slice(0, ISBN_MAX_AUTHORS);
+  const publisher = asArray(item.publisher)
+    .map((value) => cleanSearchText(value, BOOK_MAX_PUBLISHER_LENGTH))
+    .find((value): value is string => value !== undefined);
+  const year = item.first_publish_year;
+  const publishedYear = year !== undefined && year >= 1 && year <= 3000 ? year : undefined;
+  const isbn13 = searchIsbn13(item.isbn);
+  const coverUrl = searchCover(item.cover_i);
+
+  return {
+    provider: 'open_library',
+    ...(isbn13 ? { isbn13 } : {}),
+    title,
+    authors,
+    ...(publishedYear !== undefined ? { publishedYear } : {}),
+    ...(publisher ? { publisher } : {}),
+    ...(coverUrl ? { coverUrl } : {}),
+  };
 }
 
 function mapRecord(
@@ -97,6 +194,8 @@ function mapRecord(
   };
 }
 
+export type OpenLibraryProvider = IsbnProvider & CatalogSearchProvider;
+
 /**
  * Open Library es la fuente principal. La URL es fija y solo se le pasa el
  * ISBN-13; el User-Agent identifica la aplicación.
@@ -105,7 +204,7 @@ export function createOpenLibraryProvider({
   timeoutMs,
   userAgent,
   fetchImpl,
-}: OpenLibraryOptions): IsbnProvider {
+}: OpenLibraryOptions): OpenLibraryProvider {
   /**
    * La consulta `jscmd=data` no incluye descripción. Se pide a la edición de
    * forma best-effort: si falla, tarda o no la tiene, el registro se devuelve
@@ -169,6 +268,41 @@ export function createOpenLibraryProvider({
       }
 
       return { provider: 'open_library', records, raw };
+    },
+    async search({
+      mode,
+      term,
+      limit,
+    }: ProviderSearchQuery): Promise<ProviderSearchResult> {
+      const parameter = mode === 'title' ? 'title' : 'author';
+      const url =
+        `https://openlibrary.org/search.json?${parameter}=${encodeURIComponent(term)}` +
+        `&limit=${limit}&fields=${SEARCH_FIELDS}`;
+      const raw = await fetchJson(url, {
+        provider: 'open_library',
+        timeoutMs,
+        headers: { 'User-Agent': userAgent },
+        ...(fetchImpl ? { fetchImpl } : {}),
+      });
+      const parsed = searchResponseSchema.safeParse(raw);
+
+      if (!parsed.success) {
+        throw new ProviderError(
+          'open_library',
+          'parse',
+          'El proveedor devolvió una respuesta ilegible',
+        );
+      }
+
+      const records = (parsed.data.docs ?? [])
+        .map(mapSearchRecord)
+        .filter((record): record is ProviderRecord => record !== null);
+
+      return {
+        provider: 'open_library',
+        records,
+        total: parsed.data.num_found ?? parsed.data.numFound ?? records.length,
+      };
     },
   };
 }

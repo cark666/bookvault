@@ -6,7 +6,11 @@ import type {
 import { describe, expect, it } from 'vitest';
 
 import { AppError } from '../../shared/errors.js';
-import type { IsbnValidationResult, IsbnValidationService } from '../isbn/isbn.service.js';
+import type {
+  IsbnLookupResult,
+  IsbnValidationResult,
+  IsbnValidationService,
+} from '../isbn/isbn.service.js';
 import type {
   BookPage,
   BookPageQuery,
@@ -74,6 +78,10 @@ class FakeRepository implements BookRepository {
     return this.existing;
   }
 
+  async findExistingIsbns(_isbns: string[]): Promise<string[]> {
+    return [];
+  }
+
   async findPage(_query: BookPageQuery): Promise<BookPage> {
     return { items: [], total: 0 };
   }
@@ -123,6 +131,10 @@ class FakeIsbnService implements IsbnValidationService {
     this.calls.push(requestToValidate);
 
     return this.result;
+  }
+
+  async lookup(_isbn13: string): Promise<IsbnLookupResult> {
+    return { status: 'not_found', records: [], degraded: false };
   }
 }
 

@@ -7,6 +7,8 @@ import swaggerUi from 'swagger-ui-express';
 import { buildOpenApiDocument } from './docs/openapi.js';
 import { createBooksRouter } from './modules/books/books.routes.js';
 import type { BooksService } from './modules/books/books.service.js';
+import { createDiscoveryRouter } from './modules/discovery/discovery.routes.js';
+import type { DiscoveryService } from './modules/discovery/discovery.service.js';
 import { createHealthRouter } from './modules/health/health.routes.js';
 import { createIsbnRouter } from './modules/isbn/isbn.routes.js';
 import type { IsbnValidationService } from './modules/isbn/isbn.service.js';
@@ -17,10 +19,12 @@ export interface AppDependencies {
   checkDb: DbCheck;
   isbnService?: IsbnValidationService;
   booksService?: BooksService;
+  discoveryService?: DiscoveryService;
   docs?: boolean;
   corsOrigin?: string;
   rateLimitMax?: number;
   isbnRateLimitMax?: number;
+  discoveryRateLimitMax?: number;
   trustProxy?: boolean;
 }
 
@@ -28,10 +32,12 @@ export function createApp({
   checkDb,
   isbnService,
   booksService,
+  discoveryService,
   docs = false,
   corsOrigin = 'http://localhost:5173',
   rateLimitMax = 100,
   isbnRateLimitMax,
+  discoveryRateLimitMax,
   trustProxy = false,
 }: AppDependencies): Express {
   const app = express();
@@ -79,6 +85,18 @@ export function createApp({
 
   if (booksService) {
     app.use('/api/books', createBooksRouter({ service: booksService }));
+  }
+
+  if (discoveryService) {
+    app.use(
+      '/api/discovery',
+      createDiscoveryRouter({
+        service: discoveryService,
+        ...(discoveryRateLimitMax !== undefined
+          ? { rateLimitMax: discoveryRateLimitMax }
+          : {}),
+      }),
+    );
   }
 
   if (docs) {

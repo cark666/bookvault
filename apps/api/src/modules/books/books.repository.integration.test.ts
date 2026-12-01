@@ -79,6 +79,40 @@ describe('repositorio de libros', () => {
     await expect(repository.findById(created.id)).resolves.toEqual(created);
   });
 
+  it('devuelve las diferencias como objetos planos al crear', async () => {
+    const created = await repository.create(
+      bookInput({
+        validation: {
+          status: 'mismatch',
+          checkedAt: now,
+          registryTitle: 'Pride and Prejudice',
+          registryAuthors: ['Jane Austen'],
+          differences: [
+            {
+              field: 'title',
+              submitted: 'Orgullo y prejuicio',
+              registry: 'Pride and Prejudice',
+            } satisfies IsbnDifference,
+          ],
+        },
+      }),
+    );
+
+    expect(created.validation).toEqual({
+      status: 'mismatch',
+      checkedAt: now,
+      registryTitle: 'Pride and Prejudice',
+      registryAuthors: ['Jane Austen'],
+      differences: [
+        {
+          field: 'title',
+          submitted: 'Orgullo y prejuicio',
+          registry: 'Pride and Prejudice',
+        },
+      ],
+    });
+  });
+
   it('permite varios libros sin ISBN y rechaza el ISBN repetido', async () => {
     await repository.create(bookInput({ title: 'Libro uno', isbn13: undefined }));
     await repository.create(bookInput({ title: 'Libro dos', isbn13: undefined }));
@@ -174,6 +208,21 @@ describe('repositorio de libros', () => {
     expect((await repository.findByIsbn('9780306406157'))?.id).toBe(created.id);
     expect(await repository.findByIsbn('9780306406157', created.id)).toBeNull();
     expect(await repository.findByIsbn('9780306406114')).toBeNull();
+  });
+
+  it('devuelve solo los ISBN de la lista que ya existen', async () => {
+    await repository.create(bookInput({ title: 'Uno', isbn13: '9780306406157' }));
+    await repository.create(bookInput({ title: 'Dos', isbn13: '9780306406119' }));
+    await repository.create(bookInput({ title: 'Sin ISBN', isbn13: undefined }));
+
+    const found = await repository.findExistingIsbns([
+      '9780306406157',
+      '9780306406119',
+      '9780306406127',
+    ]);
+
+    expect(found.sort()).toEqual(['9780306406119', '9780306406157']);
+    expect(await repository.findExistingIsbns([])).toEqual([]);
   });
 
   it('actualiza campos y hace $unset del ISBN al quitarlo', async () => {

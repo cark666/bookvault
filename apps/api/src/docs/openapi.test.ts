@@ -133,6 +133,39 @@ describe('documentación OpenAPI', () => {
     expect(serialized).toContain('registrySynopsis');
   });
 
+  it('documenta la búsqueda externa con parámetros y respuestas', async () => {
+    const app = createApp({ checkDb, docs: true });
+
+    const response = await request(app).get('/openapi.json');
+    const operation = response.body.paths['/api/discovery/search']?.get;
+
+    expect(operation).toBeDefined();
+    expect(
+      operation.parameters.map((parameter: { name: string }) => parameter.name),
+    ).toEqual(['q', 'by', 'page', 'limit']);
+
+    for (const statusCode of ['200', '400', '429', '503']) {
+      expect(operation.responses[statusCode]).toBeDefined();
+    }
+
+    expect(operation.responses['404']).toBeUndefined();
+
+    const limit = operation.parameters.find(
+      (parameter: { name: string }) => parameter.name === 'limit',
+    );
+
+    expect(limit.schema).toMatchObject({ default: 10, maximum: 40 });
+
+    const serialized = JSON.stringify(operation);
+    expect(serialized).toContain('providers');
+    expect(serialized).toContain('alreadyInLibrary');
+    expect(serialized).toContain('truncated');
+    expect(serialized).toContain('degraded');
+    expect(serialized).toContain('invalid_isbn');
+    expect(serialized).not.toContain('@');
+    expect(response.body.components.schemas.DiscoverySearchResponse).toBeDefined();
+  });
+
   it('no expone la documentación si está desactivada', async () => {
     const app = createApp({ checkDb, docs: false });
 

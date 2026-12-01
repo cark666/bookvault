@@ -10,12 +10,17 @@ import {
   BOOK_PAGE_DEFAULT,
   BOOK_PAGE_MAX,
   BOOK_SORT_VALUES,
+  DISCOVERY_MAX_QUERY_LENGTH,
+  DISCOVERY_PAGE_DEFAULT,
+  DISCOVERY_PAGE_MAX,
+  DISCOVERY_SEARCH_MODES,
   SAVED_VALIDATION_STATUSES,
   bookCreateRequestSchema,
   bookListResponseSchema,
   bookResponseEnvelopeSchema,
   bookUpdateRequestSchema,
   dbStatusSchema,
+  discoverySearchResponseSchema,
   healthStatusSchema,
   isbnValidateRequestSchema,
   isbnValidateResponseSchema,
@@ -84,6 +89,22 @@ const bookListResponse = registry.register(
   bookListResponseSchema,
 );
 
+const discoverySearchResponse = registry.register(
+  'DiscoverySearchResponse',
+  discoverySearchResponseSchema,
+);
+
+const discoveryErrorResponse = registry.register(
+  'DiscoveryErrorResponse',
+  z.object({
+    error: z.object({
+      code: z.string().openapi({ example: 'providers_unavailable' }),
+      message: z.string().openapi({ example: 'Las fuentes de libros no están disponibles' }),
+      details: z.record(z.string(), z.unknown()).optional(),
+    }),
+  }),
+);
+
 const bookErrorResponse = registry.register(
   'BookErrorResponse',
   z.object({
@@ -94,6 +115,13 @@ const bookErrorResponse = registry.register(
     }),
   }),
 );
+
+const invalidJsonExample = {
+  error: {
+    code: 'invalid_json',
+    message: 'El cuerpo de la petición no es un JSON válido',
+  },
+};
 
 const bookIdParams = z.object({
   id: z
@@ -134,6 +162,36 @@ const bookListQuery = z.object({
     .enum(BOOK_SORT_VALUES)
     .default(BOOK_DEFAULT_SORT)
     .openapi({ description: `Orden del listado (por defecto ${BOOK_DEFAULT_SORT})` }),
+});
+
+const discoverySearchQuery = z.object({
+  q: z
+    .string()
+    .trim()
+    .min(1)
+    .max(DISCOVERY_MAX_QUERY_LENGTH)
+    .openapi({
+      description:
+        'Texto de búsqueda: título, autoría o ISBN según el modo. Se recorta y no se consulta por pulsación.',
+      example: 'el nombre de la rosa',
+    }),
+  by: z
+    .enum(DISCOVERY_SEARCH_MODES)
+    .default('title')
+    .openapi({ description: 'Campo por el que se busca: título, autoría o ISBN' }),
+  page: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .default(1)
+    .openapi({ description: 'Página del conjunto mezclado (1 por defecto)' }),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(DISCOVERY_PAGE_MAX)
+    .default(DISCOVERY_PAGE_DEFAULT)
+    .openapi({ description: `Resultados por página (máximo ${DISCOVERY_PAGE_MAX})` }),
 });
 
 registry.registerPath({
@@ -240,12 +298,16 @@ registry.registerPath({
     },
     400: {
       description:
-        'ISBN con formato o checksum inválidos (`invalid_isbn`) o cuerpo que no cumple el ' +
-        'contrato (`validation_error`).',
+        'ISBN con formato o checksum inválidos (`invalid_isbn`), cuerpo que no cumple el ' +
+        'contrato (`validation_error`) o JSON mal formado (`invalid_json`).',
       content: {
         'application/json': {
           schema: isbnErrorResponse,
           examples: {
+            invalidJson: {
+              summary: 'JSON mal formado',
+              value: invalidJsonExample,
+            },
             invalidIsbn: {
               summary: 'Checksum incorrecto',
               value: {
@@ -306,6 +368,111 @@ registry.registerPath({
             error: {
               code: 'providers_unavailable',
               message: 'Los proveedores de ISBN no están disponibles; inténtalo de nuevo',
+            },
+          },
+        },
+      },
+    },
+  },
+});
+
+const discoveryExample = {
+  data: [
+    {
+      providers: ['open_library', 'google_books'],
+      title: 'El nombre de la rosa',
+      authors: ['Umberto Eco'],
+      isbn13: '9780306406157',
+      publishedYear: 1980,
+      publisher: 'Bompiani',
+      coverUrl: 'https://covers.openlibrary.org/b/id/123-M.jpg',
+      alreadyInLibrary: false,
+    },
+  ],
+  meta: {
+    page: 1,
+    limit: 10,
+    total: 1,
+    totalPages: 1,
+    truncated: false,
+    degraded: false,
+  },
+};
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/discovery/search',
+  tags: ['Descubrimiento'],
+  summary: 'Busca libros en fuentes externas',
+  description:
+    'Busca por título, autoría o ISBN en Open Library y Google Books. En título y autoría ' +
+    'consulta ambas fuentes, mezcla y deduplica; en ISBN reutiliza la caché de validación. ' +
+    'Una lista vacía es una respuesta correcta: `404` no se usa. `truncated` indica que hay más ' +
+    'resultados en las fuentes que la ventana consultada y `degraded` que una fuente no respondió. ' +
+    'El navegador nunca llama a los proveedores.',
+  request: { query: discoverySearchQuery },
+  responses: {
+    200: {
+      description:
+        'Página de resultados combinados. Incluye `providers`, `alreadyInLibrary`, `truncated` y ' +
+        '`degraded`. Puede ser una lista vacía.',
+      content: {
+        'application/json': {
+          schema: discoverySearchResponse,
+          example: discoveryExample,
+        },
+      },
+    },
+    400: {
+      description:
+        'Query inválida (`validation_error`) o ISBN con formato o checksum inválidos ' +
+        '(`invalid_isbn`).',
+      content: {
+        'application/json': {
+          schema: discoveryErrorResponse,
+          examples: {
+            validationError: {
+              summary: 'Falta el texto de búsqueda',
+              value: {
+                error: {
+                  code: 'validation_error',
+                  message: 'Datos inválidos',
+                  details: { issues: [{ path: 'q', message: 'Required' }] },
+                },
+              },
+            },
+            invalidIsbn: {
+              summary: 'Checksum incorrecto en modo ISBN',
+              value: {
+                error: { code: 'invalid_isbn', message: 'El ISBN no es válido' },
+              },
+            },
+          },
+        },
+      },
+    },
+    429: {
+      description: 'Se superó el cupo de búsquedas externas (10 por minuto).',
+      content: {
+        'application/json': {
+          schema: discoveryErrorResponse,
+          example: {
+            error: { code: 'too_many_requests', message: 'Demasiadas peticiones' },
+          },
+        },
+      },
+    },
+    503: {
+      description:
+        'Ninguna de las fuentes completó la búsqueda (timeout, red, 5xx, 429 o respuesta ' +
+        'ilegible). No es una lista vacía: hay que reintentar.',
+      content: {
+        'application/json': {
+          schema: discoveryErrorResponse,
+          example: {
+            error: {
+              code: 'providers_unavailable',
+              message: 'Las fuentes de libros no están disponibles; inténtalo de nuevo',
             },
           },
         },
@@ -395,11 +562,17 @@ registry.registerPath({
       },
     },
     400: {
-      description: 'Cuerpo inválido (`validation_error`) o ISBN inválido (`invalid_isbn`)',
+      description:
+        'Cuerpo inválido (`validation_error`), ISBN inválido (`invalid_isbn`) o JSON mal ' +
+        'formado (`invalid_json`).',
       content: {
         'application/json': {
           schema: bookErrorResponse,
           examples: {
+            invalidJson: {
+              summary: 'JSON mal formado',
+              value: invalidJsonExample,
+            },
             validationError: {
               summary: 'ISBN y motivo a la vez',
               value: {
@@ -599,12 +772,19 @@ registry.registerPath({
       },
     },
     400: {
-      description: 'Cuerpo inválido o ISBN inválido',
+      description: 'Cuerpo inválido o ISBN inválido; el JSON mal formado responde `invalid_json`',
       content: {
         'application/json': {
           schema: bookErrorResponse,
-          example: {
-            error: { code: 'invalid_isbn', message: 'El ISBN no es válido' },
+          examples: {
+            invalidIsbn: {
+              summary: 'Checksum incorrecto',
+              value: { error: { code: 'invalid_isbn', message: 'El ISBN no es válido' } },
+            },
+            invalidJson: {
+              summary: 'JSON mal formado',
+              value: invalidJsonExample,
+            },
           },
         },
       },

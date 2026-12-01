@@ -3,6 +3,7 @@ import { EnvError, parseEnv } from './config/env.js';
 import { ensureBookIndexes } from './modules/books/books.model.js';
 import { createBookRepository } from './modules/books/books.repository.js';
 import { createBooksService } from './modules/books/books.service.js';
+import { createDiscoveryService } from './modules/discovery/discovery.service.js';
 import { ensureIsbnLookupIndexes } from './modules/isbn/isbn.model.js';
 import { createIsbnCacheRepository } from './modules/isbn/isbn.repository.js';
 import { createIsbnValidationService } from './modules/isbn/isbn.service.js';
@@ -19,27 +20,39 @@ async function main(): Promise<void> {
   await ensureIsbnLookupIndexes();
   await ensureBookIndexes();
 
-  const isbnService = createIsbnValidationService({
-    cache: createIsbnCacheRepository(),
-    openLibrary: createOpenLibraryProvider({
-      timeoutMs: env.PROVIDER_TIMEOUT_MS,
-      userAgent: env.OPEN_LIBRARY_UA,
-    }),
-    googleBooks: createGoogleBooksProvider({
-      timeoutMs: env.PROVIDER_TIMEOUT_MS,
-      ...(env.GOOGLE_BOOKS_API_KEY ? { apiKey: env.GOOGLE_BOOKS_API_KEY } : {}),
-    }),
+  const openLibrary = createOpenLibraryProvider({
+    timeoutMs: env.PROVIDER_TIMEOUT_MS,
+    userAgent: env.OPEN_LIBRARY_UA,
+  });
+  const googleBooks = createGoogleBooksProvider({
+    timeoutMs: env.PROVIDER_TIMEOUT_MS,
+    ...(env.GOOGLE_BOOKS_API_KEY ? { apiKey: env.GOOGLE_BOOKS_API_KEY } : {}),
   });
 
+  const isbnService = createIsbnValidationService({
+    cache: createIsbnCacheRepository(),
+    openLibrary,
+    googleBooks,
+  });
+
+  const booksRepository = createBookRepository();
   const booksService = createBooksService({
-    repository: createBookRepository(),
+    repository: booksRepository,
     isbnService,
+  });
+
+  const discoveryService = createDiscoveryService({
+    openLibrary,
+    googleBooks,
+    isbnService,
+    library: booksRepository,
   });
 
   const app = createApp({
     checkDb: createDbCheck(),
     isbnService,
     booksService,
+    discoveryService,
     docs: env.NODE_ENV !== 'production',
     corsOrigin: env.CORS_ORIGIN,
     trustProxy: env.NODE_ENV === 'production',

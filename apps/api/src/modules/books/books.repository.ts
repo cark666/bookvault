@@ -85,6 +85,7 @@ export interface BookRepository {
   create(input: BookWriteInput): Promise<BookRecord>;
   findById(id: string): Promise<BookRecord | null>;
   findByIsbn(isbn13: string, excludeId?: string): Promise<BookRecord | null>;
+  findExistingIsbns(isbns: string[]): Promise<string[]>;
   findPage(query: BookPageQuery): Promise<BookPage>;
   update(id: string, input: BookUpdateInput): Promise<BookRecord | null>;
   delete(id: string): Promise<boolean>;
@@ -196,7 +197,9 @@ export function createBookRepository(model: Model<Book> = BookModel): BookReposi
       try {
         const created = await model.create(input);
 
-        return toRecord(created);
+        // `toObject()` evita que los subdocumentos de la validación viajen con
+        // los campos internos de Mongoose (`$__`, `__parentArray`, …).
+        return toRecord(created.toObject());
       } catch (error) {
         throw isDuplicateKey(error) ? new DuplicateIsbnError() : error;
       }
@@ -218,6 +221,22 @@ export function createBookRepository(model: Model<Book> = BookModel): BookReposi
       const document = await model.findOne(filter).lean().exec();
 
       return document ? toRecord(document) : null;
+    },
+
+    async findExistingIsbns(isbns: string[]): Promise<string[]> {
+      if (isbns.length === 0) {
+        return [];
+      }
+
+      const documents = await model
+        .find({ isbn13: { $in: isbns } })
+        .select({ isbn13: 1 })
+        .lean()
+        .exec();
+
+      return documents
+        .map((document) => document.isbn13)
+        .filter((isbn13): isbn13 is string => typeof isbn13 === 'string');
     },
 
     async findPage(query: BookPageQuery): Promise<BookPage> {

@@ -3,7 +3,11 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 
 import { createApp } from '../../app.js';
-import type { IsbnValidationResult, IsbnValidationService } from './isbn.service.js';
+import type {
+  IsbnLookupResult,
+  IsbnValidationResult,
+  IsbnValidationService,
+} from './isbn.service.js';
 
 const checkDb = () => Promise.resolve(true);
 const isbn13 = '9780306406157';
@@ -61,6 +65,10 @@ class FakeIsbnService implements IsbnValidationService {
     this.calls.push(request);
 
     return this.result;
+  }
+
+  async lookup(_isbn13: string): Promise<IsbnLookupResult> {
+    return { status: 'not_found', records: [], degraded: false };
   }
 }
 

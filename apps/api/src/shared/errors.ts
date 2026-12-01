@@ -34,6 +34,16 @@ function httpStatusOf(error: unknown): number | undefined {
   return typeof status === 'number' ? status : undefined;
 }
 
+/** `body-parser` marca el JSON mal formado con `type` y estado 400. */
+function isJsonParseError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
+
+  const candidate = error as { type?: unknown };
+  return candidate.type === 'entity.parse.failed' && httpStatusOf(error) === 400;
+}
+
 export function toErrorResponse(error: unknown): ErrorResponse {
   if (error instanceof AppError) {
     return {
@@ -43,6 +53,18 @@ export function toErrorResponse(error: unknown): ErrorResponse {
           code: error.code,
           message: error.message,
           ...(error.details ? { details: error.details } : {}),
+        },
+      },
+    };
+  }
+
+  if (isJsonParseError(error)) {
+    return {
+      statusCode: 400,
+      body: {
+        error: {
+          code: 'invalid_json',
+          message: 'El cuerpo de la petición no es un JSON válido',
         },
       },
     };

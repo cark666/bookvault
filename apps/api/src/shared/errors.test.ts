@@ -28,6 +28,29 @@ describe('toErrorResponse', () => {
     expect(JSON.stringify(result.body)).not.toContain('secreto');
   });
 
+  it('traduce un JSON mal formado del parser a 400 sin filtrar su mensaje', () => {
+    const error = Object.assign(
+      new SyntaxError("Expected property name or '}' in JSON at position 1"),
+      { status: 400, type: 'entity.parse.failed' },
+    );
+
+    expect(toErrorResponse(error)).toEqual({
+      statusCode: 400,
+      body: {
+        error: {
+          code: 'invalid_json',
+          message: 'El cuerpo de la petición no es un JSON válido',
+        },
+      },
+    });
+  });
+
+  it('no confunde un 400 ajeno al parser con un JSON mal formado', () => {
+    const error = Object.assign(new Error('otro error'), { status: 400 });
+
+    expect(toErrorResponse(error).body.error.code).toBe('internal_error');
+  });
+
   it('traduce un cuerpo demasiado grande a 413 sin detalles del parser', () => {
     const error = Object.assign(new Error('request entity too large'), { status: 413 });
 
