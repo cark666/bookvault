@@ -27,6 +27,9 @@ service-account*.json
 # Configuración local (puede contener claves de MCP)
 opencode.json
 
+# Memoria local del skill knowledge-teacher
+.opencode/memory/
+
 .DS_Store
 Thumbs.db
 

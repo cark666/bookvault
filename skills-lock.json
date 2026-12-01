@@ -22,6 +22,13 @@
       "skillPath": "skills/productivity/grill-me/SKILL.md",
       "computedHash": "ab1acb9fbd9eaee03da254abb8a8de228d1e7a07475fe959da4a5eefa34ea4b9"
     },
+    "knowledge-teacher": {
+      "source": "m1908293028-boop/Knowledge-Teacher",
+      "commit": "25868d88402e89edecd6a25aba6d8bcafcba31b0",
+      "sourceType": "github",
+      "skillPath": "SKILL.md",
+      "computedHash": "e00656494aeae9d579fac5b0c7e6a89c232f621d9241f20a6a5330dea0b9fde3"
+    },
     "systematic-debugging": {
       "source": "obra/superpowers",
       "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
