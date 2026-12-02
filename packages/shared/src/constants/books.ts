@@ -28,6 +28,10 @@ export const BOOK_DEFAULT_SORT: (typeof BOOK_SORT_VALUES)[number] = 'created_des
 
 export type BookSort = (typeof BOOK_SORT_VALUES)[number];
 
+export const  BOOK_READ_FILTER = ['read','unread'] as const
+
+export type BookReadFilter = (typeof BOOK_READ_FILTER)[number]
+
 export const SAVED_VALIDATION_STATUSES = [
   'verified',
   'mismatch',
